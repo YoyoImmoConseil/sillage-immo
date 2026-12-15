@@ -161,7 +161,7 @@ const buildSubject = (template: string, firstName: string | null, advisorFirstNa
 const paragraph = (html: string) => `<p style="margin:0 0 14px;">${html}</p>`;
 
 const button = (label: string, href: string) =>
-  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 4px;"><tr><td style="border-radius:999px;background:${NAVY};"><a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:15px;font-weight:600;line-height:1;color:${SAND};text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a></td></tr></table>`;
+  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 4px;"><tr><td bgcolor="${NAVY}" style="border-radius:999px;background-color:${NAVY};"><a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:15px;font-weight:600;line-height:1;color:${SAND};text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a></td></tr></table>`;
 
 const stars = `<p style="text-align:center;margin:4px 0 2px;font-size:26px;letter-spacing:6px;color:${NAVY};">★★★★★</p>`;
 
@@ -176,7 +176,7 @@ const initialsOf = (displayName: string) =>
 
 const signature = (advisor: ReviewEmailAdvisor) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;"><tr>
-<td style="vertical-align:middle;padding-right:14px;"><div style="width:52px;height:52px;border-radius:50%;background:${NAVY};color:${SAND};font-family:${FONT};font-size:18px;font-weight:700;line-height:52px;text-align:center;">${escapeHtml(initialsOf(advisor.displayName))}</div></td>
+<td style="vertical-align:middle;padding-right:14px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="52" height="52" align="center" bgcolor="${NAVY}" style="width:52px;height:52px;border-radius:50%;background-color:${NAVY};color:${SAND};font-family:${FONT};font-size:18px;font-weight:700;line-height:52px;text-align:center;">${escapeHtml(initialsOf(advisor.displayName))}</td></tr></table></td>
 <td style="vertical-align:middle;font-family:${FONT};font-size:14px;line-height:1.5;color:${NAVY};"><strong>${escapeHtml(advisor.displayName)}</strong><br><span style="color:${MUTED};">${escapeHtml(advisor.role)}</span><br><span style="color:${MUTED};">${escapeHtml(SILLAGE_PHONE_DISPLAY)}</span></td></tr></table>`;
 
 const shell = (input: {
@@ -192,7 +192,7 @@ const shell = (input: {
   const hero = input.photoUrl
     ? `<tr><td style="padding:0;"><img src="${escapeHtml(input.photoUrl)}" width="600" alt="" style="display:block;width:100%;height:auto;border:0;"></td></tr>` +
       (input.caption
-        ? `<tr><td style="background:#ffffff;padding:12px 32px 0;font-family:${FONT};font-size:13px;color:${MUTED};text-align:center;">${escapeHtml(input.caption)}</td></tr>`
+        ? `<tr><td bgcolor="#ffffff" style="background-color:#ffffff;padding:12px 32px 0;font-family:${FONT};font-size:13px;color:${MUTED};text-align:center;">${escapeHtml(input.caption)}</td></tr>`
         : "")
     : "";
   return `<!doctype html>
@@ -202,16 +202,16 @@ const shell = (input: {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(input.title)}</title>
 </head>
-<body style="margin:0;padding:0;background:${SAND};font-family:${FONT};color:${NAVY};">
+<body bgcolor="${SAND}" style="margin:0;padding:0;background-color:${SAND};font-family:${FONT};color:${NAVY};">
 <div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:${SAND};">${escapeHtml(input.preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${SAND};"><tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:18px;overflow:hidden;">
-<tr><td align="center" style="background:${NAVY};padding:20px 16px;font-family:${FONT};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${SAND}" style="background-color:${SAND};"><tr><td align="center" bgcolor="${SAND}" style="padding:32px 16px;background-color:${SAND};">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:18px;overflow:hidden;">
+<tr><td align="center" bgcolor="${NAVY}" style="background-color:${NAVY};padding:20px 16px;font-family:${FONT};">
 <div style="font-size:18px;font-weight:600;letter-spacing:5px;color:${SAND};white-space:nowrap;">SILLAGE IMMO</div>
 <div style="padding-top:5px;font-size:10px;letter-spacing:2px;color:${SAND};opacity:0.8;">ACCOMPAGNEMENT &amp; EXPERTISE IMMOBILIÈRE · NICE</div>
 </td></tr>
 ${hero}
-<tr><td style="padding:30px 32px 36px;font-family:${FONT};">
+<tr><td bgcolor="#ffffff" style="padding:30px 32px 36px;font-family:${FONT};background-color:#ffffff;">
 <p style="margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:${MUTED};text-align:center;">${escapeHtml(input.eyebrow)}</p>
 <h1 style="margin:0 0 22px;font-size:28px;line-height:1.2;font-weight:700;color:${NAVY};text-align:center;">${escapeHtml(input.title)}</h1>
 <div style="font-size:15px;line-height:1.65;color:${NAVY};">${input.bodyHtml}</div>
