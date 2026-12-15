@@ -30,7 +30,7 @@ export type ReviewContext = (typeof REVIEW_CONTEXTS)[number];
 export const isReviewContext = (value: unknown): value is ReviewContext =>
   typeof value === "string" && (REVIEW_CONTEXTS as readonly string[]).includes(value);
 
-export type ReviewSourceKind = "mynotary_document" | "property_visit" | "valuation" | "transaction" | "manual";
+export type ReviewSourceKind = "mynotary_document" | "property_visit" | "property_status" | "valuation" | "transaction" | "manual";
 
 export type ReviewRole = "tenant" | "landlord" | "seller" | "buyer" | "visitor" | "owner";
 
@@ -75,7 +75,12 @@ export const decideNextReviewSend = (
   request: { status: string; sequence_step: number; next_send_at: string | null },
   now: Date
 ): ReviewSendDecision => {
-  if (request.status === "pending") return { kind: "send", step: 1 };
+  // Une demande prête peut porter une date « pas avant » (avis de valeur :
+  // on laisse au client le temps de le lire).
+  if (request.status === "pending") {
+    const notBefore = request.next_send_at ? new Date(request.next_send_at).getTime() : 0;
+    return notBefore > now.getTime() ? { kind: "skip" } : { kind: "send", step: 1 };
+  }
   if (request.status !== "sent") return { kind: "skip" };
   if (!request.next_send_at || new Date(request.next_send_at).getTime() > now.getTime()) return { kind: "skip" };
   if (request.sequence_step === 1) return { kind: "send", step: 2 };
@@ -312,3 +317,23 @@ export const reviewCandidateFromValuation = (lead: {
   lastName?: string | null;
   phone?: string | null;
 }): ReviewCandidate | null => toCandidate(lead, "estimation", "owner");
+
+// ---------------------------------------------------------------------------
+// Avis de valeur : le statut « estimation » de SweepBright.
+// ---------------------------------------------------------------------------
+
+/**
+ * Statut SweepBright d'un bien pour lequel une estimation a été remise
+ * (« Prospect / Estimation en cours » dans l'interface). Indication de Yoann
+ * du 15/12/2026 : c'est le signal fiable, plus que la synchro La Loupe.
+ */
+export const SWEEPBRIGHT_ESTIMATION_STATUS = "prospect";
+
+/** Jours laissés au propriétaire entre le passage au statut estimation et le premier mail. */
+export const REVIEW_ESTIMATION_DELAY_DAYS = 0;
+
+export const isEstimationStatusTransition = (input: { status: string | null | undefined; previousStatus: string | null | undefined }): boolean =>
+  (input.status ?? "").trim() === SWEEPBRIGHT_ESTIMATION_STATUS && (input.previousStatus ?? "").trim() !== SWEEPBRIGHT_ESTIMATION_STATUS;
+
+export const reviewNotBeforeForEstimation = (eventAt: Date, delayDays = REVIEW_ESTIMATION_DELAY_DAYS): Date | null =>
+  delayDays > 0 ? new Date(eventAt.getTime() + delayDays * DAY_MS) : null;

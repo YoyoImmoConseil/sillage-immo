@@ -6,6 +6,8 @@ import {
   isLiveReviewEvent,
   personExclusionReason,
   reviewCandidateFromValuation,
+  reviewNotBeforeForEstimation,
+  SWEEPBRIGHT_ESTIMATION_STATUS,
   reviewCandidateFromVisit,
   reviewCandidatesFromMyNotary,
   type ReviewCandidate,
@@ -45,6 +47,8 @@ export type CaptureReviewRequestsInput = {
   /** Forcer la validation humaine même pour un événement récent (dossiers notaire). */
   requireValidation?: boolean;
   metadata?: Record<string, unknown>;
+  /** Pas de premier mail avant cette date. */
+  notBefore?: Date | null;
   now?: Date;
 };
 
@@ -153,6 +157,7 @@ export const captureReviewRequests = async (input: CaptureReviewRequestsInput): 
       advisor_name: advisor?.name ?? null,
       status,
       exclude_reason: excludeReason,
+      next_send_at: status === "pending" && input.notBefore ? input.notBefore.toISOString() : null,
       metadata: input.metadata ?? {},
     });
   }
@@ -225,6 +230,38 @@ export const captureReviewRequestFromVisit = async (input: {
     candidates: [candidate],
     propertyId: visit.property_id,
     advisor: visit.negotiator_email || visit.negotiator_name ? { email: visit.negotiator_email, name: visit.negotiator_name } : null,
+    now: input.now,
+  });
+};
+
+/**
+ * Bien passé au statut « estimation » dans SweepBright : les propriétaires de
+ * la fiche (vendors). L'identifiant de source est celui du bien : un même bien
+ * ne déclenche qu'une fois, même s'il repasse par ce statut.
+ */
+export const captureReviewRequestsFromEstimationStatus = async (input: {
+  propertyId: string;
+  occurredAt: string;
+  vendors: ReadonlyArray<{ firstName: string | null; lastName: string | null; fullName: string | null; email: string | null; phone: string | null; isCompany: boolean }>;
+  now?: Date;
+}): Promise<CaptureReviewRequestsResult> => {
+  const seen = new Set<string>();
+  const candidates = input.vendors
+    .map((vendor) => reviewCandidateFromValuation(vendor))
+    .filter((candidate): candidate is ReviewCandidate => {
+      if (!candidate || seen.has(candidate.normalizedEmail)) return false;
+      seen.add(candidate.normalizedEmail);
+      return true;
+    });
+  const eventAt = new Date(input.occurredAt);
+  return captureReviewRequests({
+    sourceKind: "property_status",
+    sourceId: input.propertyId,
+    eventAt: input.occurredAt,
+    candidates,
+    propertyId: input.propertyId,
+    notBefore: Number.isNaN(eventAt.getTime()) ? null : reviewNotBeforeForEstimation(eventAt),
+    metadata: { sweepbright_status: SWEEPBRIGHT_ESTIMATION_STATUS },
     now: input.now,
   });
 };

@@ -6,6 +6,7 @@ import {
   decideNextReviewSend,
   EMPTY_REVIEW_EXCLUSIONS,
   hasVisitReport,
+  isEstimationStatusTransition,
   isLiveReviewEvent,
   nextReviewSendAtAfter,
   personExclusionReason,
@@ -130,5 +131,18 @@ describe("avis Google — visites", () => {
     expect(reviewCandidateFromVisit(visit)).toMatchObject({ context: "visite", role: "visitor", firstName: "Vera", lastName: "Visiteuse" });
     expect(reviewCandidateFromVisit({ ...visit, status: "cancelled" })).toBeNull();
     expect(reviewCandidateFromVisit({ ...visit, contactEmail: null })).toBeNull();
+  });
+});
+
+describe("avis Google — avis de valeur", () => {
+  it("se déclenche à l'entrée dans le statut estimation de SweepBright, une seule fois", () => {
+    expect(isEstimationStatusTransition({ status: "prospect", previousStatus: null })).toBe(true);
+    expect(isEstimationStatusTransition({ status: "prospect", previousStatus: "prospect" })).toBe(false);
+    expect(isEstimationStatusTransition({ status: "available", previousStatus: "prospect" })).toBe(false);
+  });
+
+  it("une demande prête avec une date « pas avant » attend cette date", () => {
+    expect(decideNextReviewSend({ status: "pending", sequence_step: 0, next_send_at: "2026-12-18T08:00:00Z" }, now)).toEqual({ kind: "skip" });
+    expect(decideNextReviewSend({ status: "pending", sequence_step: 0, next_send_at: "2026-12-14T08:00:00Z" }, now)).toEqual({ kind: "send", step: 1 });
   });
 });

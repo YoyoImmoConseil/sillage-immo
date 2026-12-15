@@ -1,5 +1,6 @@
 import "server-only";
 import { serverEnv } from "@/lib/env/server";
+import { SWEEPBRIGHT_ESTIMATION_STATUS } from "@/lib/reviews/model";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { revalidatePublicListings } from "@/lib/cache/revalidate";
 import { sweepBrightClient } from "./sweepbright-client.service";
@@ -477,8 +478,9 @@ const upsertPropertyProjection = async (
   // Append-only journals (price, status, mandate). The upsert above keeps only
   // the latest state; this is what preserves the chronology the public register
   // and the analytics views read. Best-effort by design.
+  let statusJustRecorded = false;
   try {
-    await recordSweepBrightHistory({
+    const history = await recordSweepBrightHistory({
       estate,
       propertyId: property.id,
       priceAmount: computePriceAmount(estate),
@@ -487,8 +489,27 @@ const upsertPropertyProjection = async (
       occurredAt: options?.occurredAt ?? nowIso,
       deliveryId: options?.deliveryId ?? null,
     });
+    statusJustRecorded = history.statusRecorded;
   } catch (historyError) {
     console.error("[sweepbright-sync] history recording failed", historyError);
+  }
+
+  // Demande d'avis Google « estimation » : le bien vient de passer au statut
+  // estimation dans SweepBright, ses propriétaires entrent dans
+  // review_requests (aucun envoi ici). Non bloquant.
+  if (statusJustRecorded && estate.status === SWEEPBRIGHT_ESTIMATION_STATUS) {
+    try {
+      const { captureReviewRequestsFromEstimationStatus } = await import(
+        "@/services/reviews/review-request-capture.service"
+      );
+      await captureReviewRequestsFromEstimationStatus({
+        propertyId: property.id,
+        occurredAt: options?.occurredAt ?? nowIso,
+        vendors: extractSweepBrightVendors(estate),
+      });
+    } catch (reviewError) {
+      console.error("[sweepbright-sync] review request capture failed", reviewError);
+    }
   }
 
   const { error: deleteMediaError } = await supabaseAdmin

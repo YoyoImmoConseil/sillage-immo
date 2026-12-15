@@ -75,7 +75,7 @@ create table if not exists public.review_requests (
     )
   ),
   constraint review_requests_source_kind_check check (
-    source_kind in ('mynotary_document', 'property_visit', 'valuation', 'transaction', 'manual')
+    source_kind in ('mynotary_document', 'property_visit', 'property_status', 'valuation', 'transaction', 'manual')
   ),
   constraint review_requests_status_check check (
     status in ('to_validate', 'pending', 'sent', 'clicked', 'completed', 'excluded', 'unsubscribed', 'bounced')
