@@ -19,6 +19,8 @@ type EmailPayload = {
   /** Expéditeur affiché, s'il diffère de l'expéditeur par défaut (nom et adresse du même domaine). */
   sender?: { name: string; email: string } | null;
   replyTo?: string | null;
+  /** En-têtes supplémentaires (List-Unsubscribe…), transmis tels quels à Resend et Nodemailer. */
+  headers?: Record<string, string>;
 };
 
 /** Options Nodemailer d'un envoi : expéditeur par défaut ou surchargé, sans les champs maison. */
