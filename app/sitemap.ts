@@ -9,7 +9,13 @@ import { QUARTIERS } from "@/lib/quartiers/data";
 
 export const revalidate = 3600;
 
-const STATIC_PATHS: Array<{ path: string; priority: number; changeFrequency: "daily" | "weekly" | "monthly" }> = [
+const STATIC_PATHS: Array<{
+  path: string;
+  priority: number;
+  changeFrequency: "daily" | "weekly" | "monthly";
+  /** Page en français seulement : pas de versions /en, /es, /ru annoncées. */
+  frenchOnly?: boolean;
+}> = [
   { path: "/", priority: 1, changeFrequency: "weekly" },
   { path: "/acheter", priority: 0.9, changeFrequency: "monthly" },
   { path: "/vendre", priority: 0.9, changeFrequency: "monthly" },
@@ -22,9 +28,9 @@ const STATIC_PATHS: Array<{ path: string; priority: number; changeFrequency: "da
   { path: "/location", priority: 0.8, changeFrequency: "daily" },
   { path: "/estimation", priority: 0.9, changeFrequency: "monthly" },
   { path: "/recherche/nouvelle", priority: 0.8, changeFrequency: "monthly" },
-  { path: "/mentions-legales", priority: 0.2, changeFrequency: "monthly" },
-  { path: "/honoraires", priority: 0.4, changeFrequency: "monthly" },
-  { path: "/confidentialite", priority: 0.2, changeFrequency: "monthly" },
+  { path: "/mentions-legales", priority: 0.2, changeFrequency: "monthly", frenchOnly: true },
+  { path: "/honoraires", priority: 0.4, changeFrequency: "monthly", frenchOnly: true },
+  { path: "/confidentialite", priority: 0.2, changeFrequency: "monthly", frenchOnly: true },
 ];
 
 const withLanguages = (path: string) => ({
@@ -38,7 +44,9 @@ const withLanguages = (path: string) => ({
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = STATIC_PATHS.map((entry) => ({
-    ...withLanguages(entry.path),
+    ...(entry.frenchOnly
+      ? { url: `${SITE_URL}${localizePath(entry.path, "fr")}` }
+      : withLanguages(entry.path)),
     priority: entry.priority,
     changeFrequency: entry.changeFrequency,
   }));

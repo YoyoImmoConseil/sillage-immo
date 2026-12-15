@@ -9,6 +9,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPublicPageMetadata({
     path: "/honoraires",
     locale,
+    frenchOnly: true,
     title: "Honoraires de l’agence | Sillage Immo",
     description:
       "Barème des honoraires de Sillage Immo à Nice : vente, location et gestion. Affichage conforme à l’arrêté du 10 janvier 2017.",

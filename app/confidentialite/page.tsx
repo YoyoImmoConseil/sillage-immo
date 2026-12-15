@@ -10,6 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPublicPageMetadata({
     path: "/confidentialite",
     locale,
+    frenchOnly: true,
     title: "Politique de confidentialité et cookies | Sillage Immo",
     description:
       "Comment Sillage Immo collecte, utilise et protège vos données personnelles : estimation, recherche, espace client, assistant IA et cookies.",

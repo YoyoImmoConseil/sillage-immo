@@ -51,6 +51,12 @@ type PublicPageMetadataInput = {
   image?: string | null;
   /** `noindex` pour les pages privées ou transactionnelles. */
   noIndex?: boolean;
+  /**
+   * Page rédigée en français seulement (pages légales) : la canonique pointe
+   * vers la version française et aucune version linguistique n'est annoncée,
+   * pour que Google ne voie pas /en, /es, /ru comme des doublons.
+   */
+  frenchOnly?: boolean;
 };
 
 /** Métadonnées complètes d'une page publique (titre, description, canonique, hreflang, OG, Twitter). */
@@ -61,8 +67,11 @@ export const buildPublicPageMetadata = ({
   description,
   image,
   noIndex = false,
+  frenchOnly = false,
 }: PublicPageMetadataInput): Metadata => {
-  const alternates = buildAlternates(path, locale);
+  const alternates = frenchOnly
+    ? { canonical: `${SITE_URL}${localizePath(path, "fr")}` }
+    : buildAlternates(path, locale);
   const url = alternates.canonical as string;
   const images = image ? [{ url: image }] : undefined; // undefined → opengraph-image.tsx du layout
   return {
@@ -72,7 +81,7 @@ export const buildPublicPageMetadata = ({
     openGraph: {
       type: "website",
       siteName: SITE_NAME,
-      locale: OG_LOCALES[locale],
+      locale: OG_LOCALES[frenchOnly ? "fr" : locale],
       url,
       title,
       description,

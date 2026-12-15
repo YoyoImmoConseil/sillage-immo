@@ -16,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPublicPageMetadata({
     path: "/mentions-legales",
     locale,
+    frenchOnly: true,
     title: "Mentions légales | Sillage Immo",
     description:
       "Identité de l’éditeur du site sillage-immo.com, carte professionnelle, garantie financière, hébergeur et médiateur de la consommation.",
