@@ -2,6 +2,7 @@ import "server-only";
 
 import { computeContactInitials } from "@/lib/sweepbright/contact-initials";
 import { parseSweepBrightZapierDate } from "@/lib/sweepbright/zapier-date";
+import { hasVisitReport } from "@/lib/reviews/model";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
   splitVisitsByTime as splitVisitsByTimeImpl,
@@ -59,6 +60,8 @@ export const findPropertyBySweepBrightId = async (
 export type UpsertVisitFromZapierResult = {
   visit: PropertyVisitRow;
   created: boolean;
+  /** Vrai quand cet événement apporte le premier compte rendu de la visite. */
+  reportJustRecorded: boolean;
 };
 
 const toIsoOrNull = (value: string | null): string | null => {
@@ -88,6 +91,25 @@ export const upsertVisitFromZapierPayload = async (input: {
   }
   const existing = (existingRaw ?? null) as PropertyVisitRow | null;
 
+  // Compte rendu de visite : une donnée reçue ne s'efface plus. Un événement
+  // qui arrive sans feedback (report, annulation, mise à jour d'horaire)
+  // garde le compte rendu déjà enregistré, et la date du premier compte
+  // rendu est posée une fois pour toutes (migration 064).
+  const incomingHasReport = hasVisitReport(payload.feedback);
+  const feedbackColumns =
+    incomingHasReport || !existing
+      ? {
+          feedback_rating: payload.feedback?.rating ?? null,
+          feedback_outcome: payload.feedback?.outcome ?? null,
+          feedback_comment_public: payload.feedback?.comment_public ?? null,
+          feedback_comment_internal: payload.feedback?.comment_internal ?? null,
+          feedback_offer_amount: payload.feedback?.offer_amount ?? null,
+        }
+      : {};
+  const reportFirstRecordedAt =
+    existing?.report_first_recorded_at ??
+    (incomingHasReport ? payload.occurred_at : null);
+
   const baseRow: Database["public"]["Tables"]["property_visits"]["Insert"] = {
     property_id: propertyId,
     external_visit_id: payload.external_visit_id,
@@ -104,11 +126,8 @@ export const upsertVisitFromZapierPayload = async (input: {
     creator_email: payload.creator.email,
     creator_name: payload.creator.name,
     creator_phone: payload.creator.phone,
-    feedback_rating: payload.feedback?.rating ?? null,
-    feedback_outcome: payload.feedback?.outcome ?? null,
-    feedback_comment_public: payload.feedback?.comment_public ?? null,
-    feedback_comment_internal: payload.feedback?.comment_internal ?? null,
-    feedback_offer_amount: payload.feedback?.offer_amount ?? null,
+    ...feedbackColumns,
+    report_first_recorded_at: reportFirstRecordedAt,
     zapier_event: payload.event,
     occurred_at: payload.occurred_at,
     raw_payload: payload as unknown as Record<string, unknown>,
@@ -124,7 +143,11 @@ export const upsertVisitFromZapierPayload = async (input: {
     if (error || !data) {
       throw new Error(error?.message ?? "Unable to update property visit.");
     }
-    return { visit: data as PropertyVisitRow, created: false };
+    return {
+      visit: data as PropertyVisitRow,
+      created: false,
+      reportJustRecorded: !existing.report_first_recorded_at && reportFirstRecordedAt !== null,
+    };
   }
 
   const { data, error } = await supabaseAdmin
@@ -135,7 +158,11 @@ export const upsertVisitFromZapierPayload = async (input: {
   if (error || !data) {
     throw new Error(error?.message ?? "Unable to insert property visit.");
   }
-  return { visit: data as PropertyVisitRow, created: true };
+  return {
+    visit: data as PropertyVisitRow,
+    created: true,
+    reportJustRecorded: reportFirstRecordedAt !== null,
+  };
 };
 
 /* ===================================================================
