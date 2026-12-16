@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { isInternalRequest } from "@/lib/admin/auth";
 import { isReactivationSendSlot, parisHourOf } from "@/lib/reactivation/model";
 import { isReviewContext } from "@/lib/reviews/model";
+import { sendReviewDailyDigest } from "@/services/reviews/review-request-digest.service";
 import { isReviewPaused, runReviewSendBatch } from "@/services/reviews/review-request-send.service";
 
 export const runtime = "nodejs";
@@ -18,6 +19,9 @@ export const maxDuration = 120;
  * borne les J0, `?context=` restreint à un contexte, `?dryRunTo=adresse`
  * envoie à une adresse de test sans rien écrire (avec `?step=1|2|3` pour
  * voir un mail précis).
+ *
+ * Après un envoi réel, un récapitulatif (nom, téléphone, bien, conseiller) part
+ * aux adresses de REVIEW_DIGEST_TO, par défaut Yoann et Jordan.
  */
 export const GET = async (request: Request) => {
   if (!(await isInternalRequest(request))) {
@@ -44,7 +48,17 @@ export const GET = async (request: Request) => {
       context: isReviewContext(contextRaw) ? contextRaw : null,
       dryRunStep: stepRaw === 1 || stepRaw === 2 || stepRaw === 3 ? stepRaw : null,
     });
-    return NextResponse.json({ ok: true, skipped: false, dryRun: Boolean(dryRunTo), ...summary });
+    // Récapitulatif interne des mails partis, pour que l'agence rappelle les
+    // clients. Un échec ici ne doit pas faire échouer l'envoi lui-même.
+    let digest: Awaited<ReturnType<typeof sendReviewDailyDigest>> | { sent: 0; error: string } | null = null;
+    if (!dryRunTo && summary.sent > 0) {
+      try {
+        digest = await sendReviewDailyDigest({ since: now, now });
+      } catch (error) {
+        digest = { sent: 0, error: error instanceof Error ? error.message : "digest failed" };
+      }
+    }
+    return NextResponse.json({ ok: true, skipped: false, dryRun: Boolean(dryRunTo), ...summary, digest });
   } catch (error) {
     return NextResponse.json(
       { ok: false, message: error instanceof Error ? error.message : "Review send failed." },

@@ -4,22 +4,13 @@ import { AdminShell } from "@/app/components/admin-shell";
 import { requireAdminPagePermission } from "@/lib/admin/auth";
 import { renderReviewRequestEmail } from "@/lib/email/review-request";
 import { isSenderKey, resolveSender } from "@/lib/reactivation/model";
-import { REVIEW_CONTEXTS, isReviewContext, type ReviewContext } from "@/lib/reviews/model";
+import { REVIEW_CONTEXTS, REVIEW_CONTEXT_LABELS, isReviewContext, type ReviewContext } from "@/lib/reviews/model";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { DEFAULT_REVIEW_DAILY_LIMIT, isReviewPaused, validatedReviewContexts } from "@/services/reviews/review-request-send.service";
 
 export const dynamic = "force-dynamic";
 
-const CONTEXT_LABELS: Record<ReviewContext, string> = {
-  bail: "Bail signé · locataire",
-  "bail-proprietaire": "Bail signé · propriétaire",
-  estimation: "Avis de valeur",
-  visite: "Visite avec compte rendu",
-  "promesse-vendeur": "Promesse · vendeur",
-  "promesse-acquereur": "Promesse · acquéreur",
-  "acte-vendeur": "Acte · vendeur",
-  "acte-acquereur": "Acte · acquéreur",
-};
+const CONTEXT_LABELS = REVIEW_CONTEXT_LABELS;
 
 const STATUS_LABELS: Record<string, string> = {
   to_validate: "À valider",
