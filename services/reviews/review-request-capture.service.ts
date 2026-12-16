@@ -180,6 +180,8 @@ export const captureReviewRequestsFromMyNotaryDocument = async (input: {
   propertyId: string | null;
   propertyAddress: string | null;
   mynotaryOperationId: string;
+  /** Rattrapage : même un contrat récent attend une validation humaine. */
+  requireValidation?: boolean;
   now?: Date;
 }): Promise<CaptureReviewRequestsResult> => {
   const candidates = reviewCandidatesFromMyNotary({
@@ -195,6 +197,7 @@ export const captureReviewRequestsFromMyNotaryDocument = async (input: {
     propertyId: input.propertyId,
     propertyLabel: input.propertyAddress,
     metadata: { mynotary_operation_id: input.mynotaryOperationId, contract_kind: input.contractKind },
+    requireValidation: input.requireValidation,
     now: input.now,
   });
 };
