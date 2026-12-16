@@ -38,6 +38,8 @@ const EXCLUDE_LABELS: Record<string, string> = {
   sequence_deja_recue_12_mois: "déjà sollicité dans l'année",
   desinscrit: "désinscrit",
   adresse_en_erreur: "adresse en erreur",
+  ecarte_a_la_validation: "écarté à la validation",
+  ligne_de_test: "ligne de test",
 };
 
 const formatDate = (iso: string | null) =>
@@ -76,6 +78,15 @@ export default async function ReviewRequestsAdminPage({ searchParams }: PageProp
   for (const row of requests) byStatus.set(row.status, (byStatus.get(row.status) ?? 0) + 1);
   const sentTotal = requests.filter((row) => row.sequence_step > 0).length;
   const clicked = requests.filter((row) => row.first_clicked_at).length;
+  const toValidate = requests.filter((row) => row.status === "to_validate");
+  const backfillParam = first(params.rattrapage)?.split("-").map((value) => Number.parseInt(value, 10));
+  const backfill =
+    backfillParam && backfillParam.length === 6 && backfillParam.every((value) => Number.isFinite(value))
+      ? { contracts: backfillParam[0], inserted: backfillParam[1], excluded: backfillParam[2], alreadyKnown: backfillParam[3], withoutContacts: backfillParam[4], failed: backfillParam[5] }
+      : null;
+  const validatedCount = first(params.valides);
+  const excludedCount = first(params.ecartes);
+  const actionError = first(params.erreur);
   const validated = validatedReviewContexts();
   const paused = isReviewPaused();
 
@@ -170,6 +181,74 @@ export default async function ReviewRequestsAdminPage({ searchParams }: PageProp
             <span className="opacity-60"> · Expéditeur :</span> {sender.displayName} – Sillage Immo
           </p>
           <iframe title="Aperçu du mail" srcDoc={preview.html} sandbox="" className="h-[900px] w-full rounded-xl border border-[rgba(20,20,70,0.18)] bg-white" />
+        </section>
+
+        <section id="validation" className={`${border} overflow-x-auto p-5`}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">À valider ({toValidate.length})</h2>
+            <form method="post" action="/api/admin/reviews/backfill">
+              <button type="submit" className="rounded-full border border-[rgba(20,20,70,0.3)] px-4 py-2 text-sm font-semibold">
+                Chercher les baux et promesses des 12 derniers mois
+              </button>
+            </form>
+          </div>
+          <p className="mb-3 text-sm opacity-70">
+            Le rattrapage reprend les contrats signés dans MyNotary. Valider une ligne la place dans la file du matin ; l&apos;écarter
+            l&apos;exclut définitivement. Aucun mail ne part d&apos;ici.
+          </p>
+          {backfill ? (
+            <p className="mb-3 text-sm">
+              <strong>Rattrapage terminé :</strong> {backfill.contracts} contrats lus, {backfill.inserted} personnes à valider,{" "}
+              {backfill.excluded} exclues d&apos;office, {backfill.alreadyKnown} déjà connues, {backfill.withoutContacts} contrats sans
+              coordonnées{backfill.failed > 0 ? `, ${backfill.failed} en erreur` : ""}.
+            </p>
+          ) : null}
+          {validatedCount ? <p className="mb-3 text-sm"><strong>{validatedCount} demande(s) validée(s).</strong></p> : null}
+          {excludedCount ? <p className="mb-3 text-sm"><strong>{excludedCount} demande(s) écartée(s).</strong></p> : null}
+          {actionError ? <p className="mb-3 text-sm text-red-700">{actionError}</p> : null}
+          {toValidate.length === 0 ? (
+            <p className="text-sm opacity-70">Rien à valider.</p>
+          ) : (
+            <form method="post" action="/api/admin/reviews/decision">
+              <table className="w-full min-w-[900px] text-left text-sm">
+                <thead className="text-xs uppercase tracking-wide opacity-60">
+                  <tr>
+                    <th className="py-2 pr-3">Choix</th>
+                    <th className="py-2 pr-3">Date</th>
+                    <th className="py-2 pr-3">Personne</th>
+                    <th className="py-2 pr-3">Contexte</th>
+                    <th className="py-2 pr-3">Bien</th>
+                    <th className="py-2 pr-3">Conseiller</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {toValidate.map((row) => (
+                    <tr key={row.id} className="border-t border-[rgba(20,20,70,0.1)] align-top">
+                      <td className="py-2 pr-3">
+                        <input type="checkbox" name="id" value={row.id} defaultChecked aria-label={`Sélectionner ${row.full_name ?? row.email}`} />
+                      </td>
+                      <td className="py-2 pr-3 whitespace-nowrap">{formatDate(row.event_at)}</td>
+                      <td className="py-2 pr-3">
+                        {row.full_name ?? "—"}
+                        <span className="block text-xs opacity-60">{row.email}</span>
+                      </td>
+                      <td className="py-2 pr-3">{isReviewContext(row.context) ? CONTEXT_LABELS[row.context] : row.context}</td>
+                      <td className="py-2 pr-3">{row.property_label ?? "—"}</td>
+                      <td className="py-2 pr-3">{row.advisor_name ?? "à défaut : Yoann"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button type="submit" name="decision" value="validate" className="rounded-full bg-[#141446] px-5 py-2 text-sm font-semibold text-[#f4ece4]">
+                  Valider les lignes cochées
+                </button>
+                <button type="submit" name="decision" value="exclude" className="rounded-full border border-[rgba(20,20,70,0.3)] px-5 py-2 text-sm font-semibold">
+                  Écarter les lignes cochées
+                </button>
+              </div>
+            </form>
+          )}
         </section>
 
         <section className={`${border} overflow-x-auto p-5`}>
