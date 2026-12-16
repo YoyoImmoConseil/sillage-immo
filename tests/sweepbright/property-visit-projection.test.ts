@@ -30,6 +30,7 @@ const baseRow: PropertyVisitRow = {
   creator_phone: "+33 1 00 00 00 00",
   feedback_rating: null,
   feedback_outcome: null,
+  report_first_recorded_at: null,
   feedback_comment_public: null,
   feedback_comment_internal: null,
   feedback_offer_amount: null,

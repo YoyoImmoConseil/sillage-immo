@@ -216,6 +216,9 @@ export const processSignatureCompleted = async (
         // dedicated columns so the reconciliation engine + golden record
         // can match on price / surface / seller identity.
         seller_contacts: enrichment?.sellerContacts ?? [],
+        // Acquéreurs et locataires : colonne dédiée (migration 064). Un rejeu
+        // sans enrichissement ne doit pas vider ce qui est déjà rangé.
+        ...(enrichment ? { buyer_contacts: enrichment.buyerContacts ?? [] } : {}),
         property_price: enrichment?.price ?? null,
         living_area: enrichment?.livingArea ?? null,
         raw_payload: keepExistingRawPayload
@@ -387,6 +390,31 @@ export const processSignatureCompleted = async (
       }
     } catch {
       // reconciliation is best-effort
+    }
+  }
+
+  // Demandes d'avis Google : un bail ou une promesse signés laissent une
+  // ligne par personne dans review_requests (aucun envoi ici). Non bloquant.
+  if (enrichment && (contractKind === "lease" || contractKind === "preliminary_sale")) {
+    try {
+      const { captureReviewRequestsFromMyNotaryDocument } = await import(
+        "@/services/reviews/review-request-capture.service"
+      );
+      await captureReviewRequestsFromMyNotaryDocument({
+        documentId,
+        contractKind,
+        signedAt,
+        sellerContacts: enrichment.sellerContacts ?? [],
+        buyerContacts: enrichment.buyerContacts ?? [],
+        propertyId: matchOutcome.propertyId,
+        propertyAddress: inlineAddress ?? enrichment.propertyAddress ?? null,
+        mynotaryOperationId,
+      });
+    } catch (error) {
+      console.warn(
+        "[mynotary] review request capture failed",
+        error instanceof Error ? error.message : error
+      );
     }
   }
 

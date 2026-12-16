@@ -24,10 +24,10 @@ export const SHOW_HOME_TEAM_SECTION = false;
 export const SILLAGE_INSTAGRAM_URL = "https://www.instagram.com/sillage.immo/";
 /**
  * Lien « Laisser un avis » de la fiche Google Business Profile
- * (format https://g.page/r/<id>/review). Vide tant que Yoann ne l'a pas
- * communiqué : le bouton « Avis Google » est alors masqué, on n'invente rien.
+ * (format https://g.page/r/<id>/review), relevé le 15/12/2026 dans
+ * « Demander des avis » de la fiche. Vide : le bouton « Avis Google » est masqué.
  */
-export const SILLAGE_GOOGLE_REVIEWS_URL = "";
+export const SILLAGE_GOOGLE_REVIEWS_URL = "https://g.page/r/CV3dqihZBJFvECE/review";
 
 /** Email de contact public (RGPD, réclamations). */
 export const SILLAGE_CONTACT_EMAIL = "yu@sillage-immo.com";

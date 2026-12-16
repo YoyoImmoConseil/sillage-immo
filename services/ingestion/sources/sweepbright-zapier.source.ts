@@ -174,6 +174,22 @@ export const sweepBrightZapierWebhookSource: SyncWebhookSource = {
         `created=${upsertResult.created}`
     );
 
+    // Demande d'avis Google : au premier compte rendu de la visite, le
+    // visiteur entre dans review_requests (aucun envoi ici). Non bloquant.
+    if (upsertResult.reportJustRecorded) {
+      try {
+        const { captureReviewRequestFromVisit } = await import(
+          "@/services/reviews/review-request-capture.service"
+        );
+        await captureReviewRequestFromVisit({ visit: upsertResult.visit });
+      } catch (error) {
+        console.warn(
+          `${LOG_PREFIX} deliveryId=${delivery.id} review request capture failed: ` +
+            (error instanceof Error ? error.message : "unknown error")
+        );
+      }
+    }
+
     try {
       await recordVisitEventsForProjects({
         propertyId: property.id,
