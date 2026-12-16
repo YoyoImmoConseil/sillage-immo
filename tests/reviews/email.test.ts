@@ -59,11 +59,20 @@ describe("mails de demande d'avis Google", () => {
     expect(mail.html.indexOf(reviewUrl)).toBeLessThan(mail.html.indexOf("Quelque chose ne vous a pas plu"));
   });
 
+  it("le bandeau, le bouton et la pastille sont des images (mode sombre de Gmail sur iPhone)", () => {
+    const mail = renderReviewRequestEmail({ ...base, context: "visite", step: 1 });
+    expect(mail.html).toContain("/email/avis/bandeau.png");
+    expect(mail.html).toContain("/email/avis/bouton-donner-mon-avis.png");
+    expect(mail.html).toContain('alt="Donner mon avis sur Google"');
+  });
+
   it("sans prénom ni photo, le mail reste propre", () => {
     const mail = renderReviewRequestEmail({ ...base, firstName: null, context: "bail-proprietaire", step: 1 });
     expect(mail.html).toContain("Bonjour,");
     expect(mail.subject).toBe("Votre bien est loué");
-    expect(mail.html).not.toContain("<img");
+    // Seules restent les images de marque (bandeau, bouton, pastille) : pas de photo du bien.
+    expect(mail.html.match(/<img/g)?.length).toBe(3);
+    expect(mail.html).not.toContain('alt="" style="display:block;width:100%');
     expect(renderReviewRequestEmail({ ...base, firstName: null, context: "promesse-vendeur", step: 1 }).subject).toBe("Félicitations !");
   });
 

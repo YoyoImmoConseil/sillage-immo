@@ -1,5 +1,6 @@
 import { SILLAGE_ADDRESS_DISPLAY, SILLAGE_PHONE_DISPLAY } from "@/lib/brand/company";
 import type { ReviewContext } from "@/lib/reviews/model";
+import { SITE_URL } from "@/lib/seo/site";
 import { escapeHtml } from "./layout";
 
 /**
@@ -160,8 +161,29 @@ const buildSubject = (template: string, firstName: string | null, advisorFirstNa
 
 const paragraph = (html: string) => `<p style="margin:0 0 14px;">${html}</p>`;
 
-const button = (label: string, href: string) =>
-  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 4px;"><tr><td bgcolor="${NAVY}" style="border-radius:999px;background-color:${NAVY};"><a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:15px;font-weight:600;line-height:1;color:${SAND};text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a></td></tr></table>`;
+/**
+ * Le bandeau, le bouton et la pastille du conseiller sont des images
+ * (public/email/avis) : Gmail sur iPhone recolore les fonds et les textes en
+ * mode sombre, pas les images. Le bleu Sillage reste donc bleu partout. Le
+ * texte alternatif et la couleur de fond servent de repli si les images sont
+ * bloquées.
+ */
+const ASSETS = `${SITE_URL}/email/avis`;
+
+const BUTTON_IMAGES: Record<string, { file: string; width: number }> = {
+  "Donner mon avis sur Google": { file: "bouton-donner-mon-avis.png", width: 280 },
+  "Laisser un avis": { file: "bouton-laisser-un-avis.png", width: 180 },
+};
+
+const AVATAR_IMAGES = new Set(["yu", "js", "lz"]);
+
+const button = (label: string, href: string) => {
+  const image = BUTTON_IMAGES[label];
+  if (image) {
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 4px;"><tr><td><a href="${escapeHtml(href)}" style="text-decoration:none;color:${NAVY};font-family:${FONT};font-size:15px;font-weight:600;"><img src="${ASSETS}/${image.file}" width="${image.width}" height="46" alt="${escapeHtml(label)}" style="display:block;border:0;"></a></td></tr></table>`;
+  }
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:8px auto 4px;"><tr><td bgcolor="${NAVY}" style="border-radius:999px;background-color:${NAVY};"><a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 26px;font-family:${FONT};font-size:15px;font-weight:600;line-height:1;color:${SAND};text-decoration:none;border-radius:999px;">${escapeHtml(label)}</a></td></tr></table>`;
+};
 
 const stars = `<p style="text-align:center;margin:4px 0 2px;font-size:26px;letter-spacing:6px;color:${NAVY};">★★★★★</p>`;
 
@@ -174,9 +196,17 @@ const initialsOf = (displayName: string) =>
     .join("")
     .toUpperCase();
 
+const avatar = (displayName: string) => {
+  const initials = initialsOf(displayName);
+  if (AVATAR_IMAGES.has(initials.toLowerCase())) {
+    return `<img src="${ASSETS}/avatar-${initials.toLowerCase()}.png" width="52" height="52" alt="" style="display:block;border:0;">`;
+  }
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="52" height="52" align="center" bgcolor="${NAVY}" style="width:52px;height:52px;border-radius:50%;background-color:${NAVY};color:${SAND};font-family:${FONT};font-size:18px;font-weight:700;line-height:52px;text-align:center;">${escapeHtml(initialsOf(displayName))}</td></tr></table>`;
+};
+
 const signature = (advisor: ReviewEmailAdvisor) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;"><tr>
-<td style="vertical-align:middle;padding-right:14px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="52" height="52" align="center" bgcolor="${NAVY}" style="width:52px;height:52px;border-radius:50%;background-color:${NAVY};color:${SAND};font-family:${FONT};font-size:18px;font-weight:700;line-height:52px;text-align:center;">${escapeHtml(initialsOf(advisor.displayName))}</td></tr></table></td>
+<td style="vertical-align:middle;padding-right:14px;">${avatar(advisor.displayName)}</td>
 <td style="vertical-align:middle;font-family:${FONT};font-size:14px;line-height:1.5;color:${NAVY};"><strong>${escapeHtml(advisor.displayName)}</strong><br><span style="color:${MUTED};">${escapeHtml(advisor.role)}</span><br><span style="color:${MUTED};">${escapeHtml(SILLAGE_PHONE_DISPLAY)}</span></td></tr></table>`;
 
 const shell = (input: {
@@ -206,10 +236,7 @@ const shell = (input: {
 <div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:${SAND};">${escapeHtml(input.preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${SAND}" style="background-color:${SAND};"><tr><td align="center" bgcolor="${SAND}" style="padding:32px 16px;background-color:${SAND};">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:18px;overflow:hidden;">
-<tr><td align="center" bgcolor="${NAVY}" style="background-color:${NAVY};padding:20px 16px;font-family:${FONT};">
-<div style="font-size:18px;font-weight:600;letter-spacing:5px;color:${SAND};white-space:nowrap;">SILLAGE IMMO</div>
-<div style="padding-top:5px;font-size:10px;letter-spacing:2px;color:${SAND};opacity:0.8;">ACCOMPAGNEMENT &amp; EXPERTISE IMMOBILIÈRE · NICE</div>
-</td></tr>
+<tr><td align="center" bgcolor="${NAVY}" style="padding:0;background-color:${NAVY};font-family:${FONT};font-size:18px;font-weight:600;letter-spacing:5px;color:${SAND};"><img src="${ASSETS}/bandeau.png" width="600" alt="SILLAGE IMMO" style="display:block;width:100%;height:auto;border:0;"></td></tr>
 ${hero}
 <tr><td bgcolor="#ffffff" style="padding:30px 32px 36px;font-family:${FONT};background-color:#ffffff;">
 <p style="margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:${MUTED};text-align:center;">${escapeHtml(input.eyebrow)}</p>
