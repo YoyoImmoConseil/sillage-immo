@@ -1,0 +1,9 @@
+Montserrat, Open Sans et Libre Baskerville sont distribuées sous licence
+SIL Open Font License 1.1 (https://openfontlicense.org), qui autorise
+l'hébergement et la redistribution des fichiers. Fichiers issus des paquets
+npm @fontsource-variable/montserrat, @fontsource-variable/open-sans et
+@fontsource/libre-baskerville (version 5.3.1).
+
+Montserrat : Copyright 2011 The Montserrat Project Authors.
+Open Sans : Copyright 2020 The Open Sans Project Authors.
+Libre Baskerville : Copyright 2012 The Libre Baskerville Project Authors.

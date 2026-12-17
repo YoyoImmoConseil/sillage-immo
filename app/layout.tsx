@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Libre_Baskerville, Montserrat, Open_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import { GoogleTagManager } from "@next/third-parties/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -36,24 +35,6 @@ const montagna = localFont({
   variable: "--font-montagna",
   src: [{ path: "./fonts/MontagnaLTD.woff2", weight: "400", style: "normal" }],
   display: "swap",
-});
-
-const libreBaskerville = Libre_Baskerville({
-  variable: "--font-libre-baskerville",
-  subsets: ["latin"],
-  weight: ["400", "700"],
-});
-
-const montserrat = Montserrat({
-  variable: "--font-montserrat",
-  subsets: ["latin", "cyrillic"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const openSans = Open_Sans({
-  variable: "--font-open-sans",
-  subsets: ["latin", "cyrillic"],
-  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -105,7 +86,7 @@ export default async function RootLayout({
         </>
       ) : null}
       <body
-        className={`${hkGrotesk.variable} ${montagna.variable} ${libreBaskerville.variable} ${montserrat.variable} ${openSans.variable} antialiased`}
+        className={`${hkGrotesk.variable} ${montagna.variable} antialiased`}
       >
         <PlatformProvider platform={platform}>
           <Suspense fallback={null}>
