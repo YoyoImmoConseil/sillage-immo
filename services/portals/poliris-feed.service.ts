@@ -1,0 +1,101 @@
+import "server-only";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { isPublicAvailabilityStatus } from "@/lib/properties/canonical-types";
+import { buildPolirisListing, type PolirisContext, type PolirisListingResult } from "@/lib/portals/poliris/mapper";
+import { serializePolirisFile } from "@/lib/portals/poliris/format";
+import { buildZip } from "@/lib/portals/zip";
+import type { Database } from "@/types/db/supabase";
+
+type ListingRow = Database["public"]["Tables"]["property_listings"]["Row"];
+type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
+type MediaRow = Database["public"]["Tables"]["property_media"]["Row"];
+
+/** Plafond du fichier de test demandé par Figaro (1 à 5 annonces). */
+export const POLIRIS_TEST_MAX_LISTINGS = 5;
+
+export type PolirisFeed = {
+  agencyId: string;
+  mode: "test";
+  generatedAt: string;
+  included: PolirisListingResult[];
+  excluded: PolirisListingResult[];
+  csv: string;
+};
+
+const loadPublishedListings = async (listingIds: string[]) => {
+  let query = supabaseAdmin
+    .from("property_listings")
+    .select("*")
+    .eq("is_published", true)
+    .eq("publication_status", "active")
+    .order("updated_at", { ascending: false });
+  if (listingIds.length > 0) query = query.in("id", listingIds);
+  const { data, error } = await query.limit(200);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ListingRow[];
+};
+
+const loadPropertiesAndMedia = async (propertyIds: string[]) => {
+  if (propertyIds.length === 0) return { properties: new Map<string, PropertyRow>(), media: new Map<string, MediaRow[]>() };
+  const [propertiesResult, mediaResult] = await Promise.all([
+    supabaseAdmin.from("properties").select("*").in("id", propertyIds),
+    supabaseAdmin.from("property_media").select("*").in("property_id", propertyIds).order("ordinal", { ascending: true }),
+  ]);
+  if (propertiesResult.error) throw new Error(propertiesResult.error.message);
+  if (mediaResult.error) throw new Error(mediaResult.error.message);
+  const properties = new Map<string, PropertyRow>();
+  for (const row of (propertiesResult.data ?? []) as PropertyRow[]) properties.set(row.id, row);
+  const media = new Map<string, MediaRow[]>();
+  for (const row of (mediaResult.data ?? []) as MediaRow[]) {
+    const bucket = media.get(row.property_id) ?? [];
+    bucket.push(row);
+    media.set(row.property_id, bucket);
+  }
+  return { properties, media };
+};
+
+/**
+ * Fichier de test Poliris : au plus 5 annonces publiées sur le site, choisies
+ * par identifiant (FIGARO_FEED_TEST_LISTING_IDS) ou, à défaut, les plus
+ * récentes qui passent les contrôles obligatoires. Rien ici ne produit le
+ * flux complet : voir FIGARO_FEED_MODE dans lib/env/server.ts.
+ */
+export const buildPolirisTestFeed = async (input: {
+  context: PolirisContext;
+  listingIds: string[];
+}): Promise<PolirisFeed> => {
+  const listings = await loadPublishedListings(input.listingIds);
+  const { properties, media } = await loadPropertiesAndMedia(
+    Array.from(new Set(listings.map((listing) => listing.property_id)))
+  );
+
+  const included: PolirisListingResult[] = [];
+  const excluded: PolirisListingResult[] = [];
+  for (const listing of listings) {
+    const property = properties.get(listing.property_id);
+    if (!property || !isPublicAvailabilityStatus(property.availability_status)) continue;
+    const result = buildPolirisListing({
+      listing,
+      property,
+      media: media.get(property.id) ?? [],
+      context: input.context,
+    });
+    if (result.errors.length > 0) {
+      excluded.push(result);
+    } else if (included.length < POLIRIS_TEST_MAX_LISTINGS) {
+      included.push(result);
+    }
+  }
+
+  return {
+    agencyId: input.context.agencyId,
+    mode: "test",
+    generatedAt: new Date().toISOString(),
+    included,
+    excluded,
+    csv: serializePolirisFile(included.map((item) => item.fields)),
+  };
+};
+
+export const buildPolirisZip = (feed: PolirisFeed) =>
+  buildZip([{ name: "Annonces.csv", content: feed.csv, modifiedAt: new Date(feed.generatedAt) }]);

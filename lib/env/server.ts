@@ -24,6 +24,18 @@ export const serverEnv = {
   SWEEPBRIGHT_MEDIA_BUCKET: process.env.SWEEPBRIGHT_MEDIA_BUCKET ?? "property-media-cache",
   SWEEPBRIGHT_ZAPIER_WEBHOOK_SECRET: process.env.SWEEPBRIGHT_ZAPIER_WEBHOOK_SECRET ?? "",
   PUBLIC_SITE_URL: process.env.PUBLIC_SITE_URL ?? "",
+  // Flux Poliris lu par Figaro Immobilier (mode Pull, ticket #RFI-5236).
+  // MODE : "off" (défaut, la route répond 404) ou "test" (5 annonces au plus).
+  // Tant que SweepBright diffuse sur Figaro, aucun mode complet n'existe :
+  // deux sources sur le même identifiant agence feraient des doublons, et le
+  // mode « annule et remplace » du portail supprimerait les annonces de l'autre.
+  FIGARO_FEED_MODE: process.env.FIGARO_FEED_MODE ?? "off",
+  FIGARO_FEED_TOKEN: process.env.FIGARO_FEED_TOKEN ?? "",
+  FIGARO_AGENCY_ID: process.env.FIGARO_AGENCY_ID ?? "",
+  /** Identifiants d'annonces (property_listings.id) du fichier de test, séparés par des virgules. */
+  FIGARO_FEED_TEST_LISTING_IDS: process.env.FIGARO_FEED_TEST_LISTING_IDS ?? "",
+  /** URL du barème d'honoraires de l'agence (champ Poliris 307). */
+  AGENCY_FEE_SCALE_URL: process.env.AGENCY_FEE_SCALE_URL ?? "",
   // 32+ random chars used by lib/ai/anonymous-session to sign the
   // sillage_ai_session cookie. Optional in dev (a fallback is used);
   // REQUIRED in production — anonymous-session.ts throws when missing.
