@@ -32,7 +32,7 @@ export function AdminLoginPageContent() {
           <p className="text-xs uppercase tracking-[0.18em] text-navy/60">Sillage Immo</p>
           <h1 className="text-3xl font-semibold text-navy">Connexion back-office</h1>
           <p className="text-sm text-navy/75">
-            Accès réservé aux collaborateurs, managers et administrateurs via Google SSO.
+            Accès réservé aux collaborateurs, chefs d&apos;équipe et administrateurs via Google SSO.
           </p>
         </div>
         {errorMessage ? (
@@ -40,7 +40,7 @@ export function AdminLoginPageContent() {
             {errorMessage}
           </p>
         ) : null}
-        <AdminLoginForm canBootstrap />
+        <AdminLoginForm canBootstrap={false} />
         <Link href="/" className="inline-block text-sm underline text-navy">
           Retour au site
         </Link>

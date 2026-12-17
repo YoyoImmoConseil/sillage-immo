@@ -58,7 +58,7 @@ export const ADMIN_TEAM_TITLES: AdminTeamTitle[] = [
 
 export const ADMIN_ROLE_LABELS: Record<AdminRole, string> = {
   collaborateur: "Collaborateur",
-  manager: "Manager",
+  manager: "Chef d'équipe",
   administrateur: "Administrateur",
 };
 

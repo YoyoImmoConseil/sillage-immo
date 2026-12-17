@@ -112,7 +112,7 @@ export function UsersManager(props: {
             <p className="mt-2">Travaille sur les leads et les biens selon le périmètre métier standard.</p>
           </article>
           <article className="rounded-2xl border border-[rgba(20,20,70,0.12)] p-4 text-sm text-navy/78">
-            <p className="font-semibold text-navy">Manager</p>
+            <p className="font-semibold text-navy">Chef d&apos;équipe</p>
             <p className="mt-2">Pilote l&apos;activité métier mais ne gère pas les accès ni les rôles.</p>
           </article>
           <article className="rounded-2xl border border-[rgba(20,20,70,0.12)] p-4 text-sm text-navy/78">

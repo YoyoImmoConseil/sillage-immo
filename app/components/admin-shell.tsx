@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { AdminSignOutButton } from "./admin-sign-out-button";
 import { AdminCopilotLauncher } from "./admin-copilot-launcher";
-import type { AdminPermission, AdminRole } from "@/types/domain/admin";
+import { AdminNav } from "./admin-nav";
+import { getVisibleAdminNavGroups } from "@/lib/admin/nav";
+import type { AdminRole } from "@/types/domain/admin";
 import { ADMIN_ROLE_LABELS, ADMIN_ROLE_PERMISSIONS } from "@/types/domain/admin";
 
 type AdminShellProps = {
@@ -12,65 +14,50 @@ type AdminShellProps = {
   children: React.ReactNode;
 };
 
-const NAV_ITEMS = [
-  { href: "/admin", label: "Dashboard" },
-  { href: "/admin/users", label: "Utilisateurs & rôles", permission: "admin.users.view" as AdminPermission },
-  { href: "/admin/clients", label: "Clients vendeurs", permission: "clients.view" as AdminPermission },
-  { href: "/admin/leads", label: "Recherche leads", permission: "leads.sellers.view" as AdminPermission },
-  { href: "/admin/seller-leads", label: "Leads vendeurs", permission: "leads.sellers.view" as AdminPermission },
-  { href: "/admin/buyer-leads", label: "Leads acquéreurs", permission: "leads.buyers.view" as AdminPermission },
-  { href: "/admin/properties", label: "Biens", permission: "properties.view" as AdminPermission },
-  { href: "/admin/transactions", label: "Transactions", permission: "operations.view" as AdminPermission },
-  { href: "/admin/reconciliation", label: "Réconciliation", permission: "clients.view" as AdminPermission },
-  { href: "/admin/sweepbright-sync", label: "Sync SweepBright", permission: "operations.view" as AdminPermission },
-  { href: "/admin/reactivation", label: "Réactivation", permission: "leads.sellers.view" as AdminPermission },
-  { href: "/admin/avis-google", label: "Avis Google", permission: "leads.sellers.view" as AdminPermission },
-  { href: "/admin/mcp-keys", label: "Clés MCP", permission: "admin.users.manage" as AdminPermission },
-];
-
 export function AdminShell({ title, description, role, profileName, children }: AdminShellProps) {
   const permissions = ADMIN_ROLE_PERMISSIONS[role];
-  const visibleItems = NAV_ITEMS.filter((item) => !item.permission || permissions.includes(item.permission));
+  const groups = getVisibleAdminNavGroups(role);
   const canUseCopilot =
     permissions.includes("admin.dashboard.pilot.view") &&
     (role === "manager" || role === "administrateur");
 
   return (
-    <main className="min-h-screen bg-sand" data-surface="admin">
-      <section className="bg-navy text-sand">
-        <div className="w-full space-y-4 px-6 py-8 md:px-10 xl:px-14 2xl:px-20">
+    <div className="min-h-screen bg-sand lg:flex" data-surface="admin">
+      <aside className="bg-navy text-sand lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col">
+        <div className="flex items-center justify-between px-4 pt-4 lg:px-5 lg:pt-6">
+          <Link href="/admin" className="text-sm font-semibold uppercase tracking-[0.18em] text-sand">
+            Sillage Immo
+          </Link>
+          <Link href="/" className="text-xs text-sand/60 underline-offset-2 hover:text-sand hover:underline">
+            Voir le site
+          </Link>
+        </div>
+        <div className="overflow-x-auto px-2 py-3 lg:flex-1 lg:overflow-y-auto lg:overflow-x-visible lg:px-3 lg:py-6">
+          <AdminNav groups={groups} />
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        <header className="border-b border-[rgba(20,20,70,0.1)] bg-white/70 px-6 py-5 md:px-8 xl:px-10">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-2">
-              <p className="text-xs uppercase tracking-[0.18em] text-sand/70">Back-office Sillage Immo</p>
-              <h1 className="text-3xl font-semibold">{title}</h1>
-              {description ? <p className="max-w-3xl text-sm text-sand/78">{description}</p> : null}
+            <div className="min-w-0 space-y-1">
+              <h1 className="text-2xl font-semibold text-navy">{title}</h1>
+              {description ? <p className="max-w-3xl text-sm text-navy/70">{description}</p> : null}
             </div>
-            <div className="space-y-2 text-right">
-              <p className="text-sm text-sand/78">
-                {profileName ?? "Accès admin"} · {ADMIN_ROLE_LABELS[role]}
+            <div className="flex items-center gap-3 text-navy">
+              <p className="text-right text-sm">
+                <span className="block font-semibold">{profileName ?? "Accès admin"}</span>
+                <span className="block text-xs text-navy/60">{ADMIN_ROLE_LABELS[role]}</span>
               </p>
-              <div className="flex justify-end">
-                <AdminSignOutButton />
-              </div>
+              <AdminSignOutButton />
             </div>
           </div>
-          <nav className="flex flex-wrap gap-2">
-            {visibleItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="rounded border border-sand/30 px-3 py-2 text-sm text-sand/88 transition hover:bg-sand/10"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      </section>
+        </header>
 
-      <section className="px-6 py-8 md:px-10 xl:px-14 2xl:px-20">{children}</section>
+        <main className="px-6 py-8 md:px-8 xl:px-10">{children}</main>
+      </div>
 
       {canUseCopilot ? <AdminCopilotLauncher /> : null}
-    </main>
+    </div>
   );
 }

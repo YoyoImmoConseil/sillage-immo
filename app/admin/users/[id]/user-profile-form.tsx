@@ -35,7 +35,7 @@ const countWords = (value: string) =>
 
 const roleLabel: Record<AdminRole, string> = {
   collaborateur: "Collaborateur",
-  manager: "Manager",
+  manager: "Chef d'équipe",
   administrateur: "Administrateur",
 };
 

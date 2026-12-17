@@ -60,6 +60,9 @@ export function SiteHeaderClient() {
     ctaId: "header_nav_client_space",
   } as const;
 
+  // Le back-office a sa propre navigation : on n'y empile pas l'en-tête du site public.
+  if (isAdminArea) return null;
+
   return (
     <header className="sticky top-0 z-50 bg-navy text-sand">
       <div className="relative flex min-h-[90px] w-full items-center justify-between px-6 md:px-10 xl:px-14 2xl:px-20">
@@ -114,7 +117,7 @@ export function SiteHeaderClient() {
                 >
                   {clientSpaceItem.label}
                 </Link>
-                {!isAdminArea ? <LanguageSwitcher /> : null}
+                <LanguageSwitcher />
               </div>
             </nav>
           ) : null}
@@ -141,7 +144,7 @@ export function SiteHeaderClient() {
           >
             {clientSpaceItem.label}
           </Link>
-          {!isAdminArea ? <LanguageSwitcher /> : null}
+          <LanguageSwitcher />
         </nav>
       </div>
     </header>

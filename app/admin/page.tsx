@@ -346,25 +346,6 @@ export default async function AdminDashboardPage({
         </section>
       )}
 
-      {showPilotDashboard && visibleCards.length > 0 ? (
-        <section className="mt-10">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-navy/70">
-            Navigation rapide
-          </h2>
-          <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {visibleCards.map((card) => (
-              <Link
-                key={card.href}
-                href={card.href}
-                className="rounded-2xl border border-[rgba(20,20,70,0.12)] bg-white/60 px-4 py-3 text-sm transition hover:border-[rgba(20,20,70,0.3)]"
-              >
-                <span className="font-semibold text-navy">{card.title}</span>
-                <span className="ml-2 text-navy/60">→</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      ) : null}
     </AdminShell>
   );
 }
