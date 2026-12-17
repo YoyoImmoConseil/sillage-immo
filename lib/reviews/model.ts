@@ -30,6 +30,18 @@ export type ReviewContext = (typeof REVIEW_CONTEXTS)[number];
 export const isReviewContext = (value: unknown): value is ReviewContext =>
   typeof value === "string" && (REVIEW_CONTEXTS as readonly string[]).includes(value);
 
+/** Libellés lisibles des contextes (admin, récapitulatif quotidien). */
+export const REVIEW_CONTEXT_LABELS: Record<ReviewContext, string> = {
+  bail: "Bail signé · locataire",
+  "bail-proprietaire": "Bail signé · propriétaire",
+  estimation: "Avis de valeur",
+  visite: "Visite avec compte rendu",
+  "promesse-vendeur": "Promesse · vendeur",
+  "promesse-acquereur": "Promesse · acquéreur",
+  "acte-vendeur": "Acte · vendeur",
+  "acte-acquereur": "Acte · acquéreur",
+};
+
 export type ReviewSourceKind = "mynotary_document" | "property_visit" | "property_status" | "valuation" | "transaction" | "manual";
 
 export type ReviewRole = "tenant" | "landlord" | "seller" | "buyer" | "visitor" | "owner";
