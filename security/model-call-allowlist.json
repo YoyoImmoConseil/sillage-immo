@@ -1,0 +1,18 @@
+{
+  "note": "Fichiers qui appellent encore un modèle en direct, sans passer par lib/ai/model-gateway.ts. Cette liste ne peut que raccourcir : voir tests/security/model-calls.test.ts.",
+  "files": [
+    "app/api/home-assistant/route.ts",
+    "app/api/internal/health/route.ts",
+    "lib/ai/conversation-logger.ts",
+    "lib/mcp/tools/ai.ts",
+    "lib/mcp/tools/conversations.ts",
+    "scripts/backfill-document-ai-rename.ts",
+    "services/admin/copilot-orchestrator.service.ts",
+    "services/admin/dashboard-syntheses.service.ts",
+    "services/ai/embedding-worker.service.ts",
+    "services/documents/document-ai-rename.service.ts",
+    "services/properties/vitrine.service.ts",
+    "services/sellers/seller-ai-insight.service.ts",
+    "services/sellers/seller-chat.service.ts"
+  ]
+}
