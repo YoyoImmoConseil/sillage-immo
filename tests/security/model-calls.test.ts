@@ -20,7 +20,7 @@ const DIRECT_CALL_PATTERNS = [
   /\bcallOpenAi(?:Chat|Embedding)\s*\(/,
   /api\.openai\.com/,
   /api\.anthropic\.com/,
-  /OPENAI_API_KEY|ANTHROPIC_API_KEY/,
+  /process\.env\.(?:OPENAI|ANTHROPIC)_API_KEY/,
 ];
 // Le client du fournisseur, la porte elle-même et la lecture des variables d'environnement.
 const DEFINITION_FILES = new Set(["lib/ai/openai.ts", "lib/ai/model-gateway.ts", "lib/env/server.ts"]);

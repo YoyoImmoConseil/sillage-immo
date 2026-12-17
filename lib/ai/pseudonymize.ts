@@ -14,11 +14,33 @@ import { maskPiiInText } from "./pii-mask";
 
 export type KnownValueKind = "personne" | "mail" | "telephone" | "adresse";
 
-export type KnownValue = { kind: KnownValueKind; value: string | null | undefined };
+export type KnownValue = {
+  kind: KnownValueKind;
+  value: string | null | undefined;
+};
 
-const IBAN_RE = /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,4})?\b/g;
+const IBAN_RE =
+  /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,4})?\b/g;
 
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Dates et horodatages ISO : le masque des téléphones, volontairement large,
+// les prendrait pour des numéros. On les met à l'abri le temps du masquage.
+const ISO_DATE_RE =
+  /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?/g;
+
+const maskFreeText = (text: string): string => {
+  const dates: string[] = [];
+  const shielded = text.replace(ISO_DATE_RE, (match) => {
+    dates.push(match);
+    return `\u0000d${dates.length - 1}\u0000`;
+  });
+  return maskPiiInText(shielded).replace(
+    /\u0000d(\d+)\u0000/g,
+    (_, index) => dates[Number(index)],
+  );
+};
+
+const escapeRegExp = (value: string) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export type Pseudonymizer = {
   /** Remplace les valeurs connues par des jetons, puis masque le reste. */
@@ -29,8 +51,15 @@ export type Pseudonymizer = {
   trackedCount: number;
 };
 
-export const createPseudonymizer = (known: readonly KnownValue[] = []): Pseudonymizer => {
-  const counters: Record<KnownValueKind, number> = { personne: 0, mail: 0, telephone: 0, adresse: 0 };
+export const createPseudonymizer = (
+  known: readonly KnownValue[] = [],
+): Pseudonymizer => {
+  const counters: Record<KnownValueKind, number> = {
+    personne: 0,
+    mail: 0,
+    telephone: 0,
+    adresse: 0,
+  };
   const byValue = new Map<string, string>();
   const byToken = new Map<string, string>();
 
@@ -47,7 +76,9 @@ export const createPseudonymizer = (known: readonly KnownValue[] = []): Pseudony
   }
 
   // Les valeurs longues d'abord : "Marie Dupont" avant "Dupont".
-  const ordered = [...byValue.entries()].sort((a, b) => b[0].length - a[0].length);
+  const ordered = [...byValue.entries()].sort(
+    (a, b) => b[0].length - a[0].length,
+  );
 
   const apply = (text: string): string => {
     if (typeof text !== "string" || text.length === 0) return text;
@@ -56,7 +87,7 @@ export const createPseudonymizer = (known: readonly KnownValue[] = []): Pseudony
       out = out.replace(new RegExp(escapeRegExp(value), "gi"), token);
     }
     out = out.replace(IBAN_RE, "[iban masqué]");
-    return maskPiiInText(out);
+    return maskFreeText(out);
   };
 
   const restore = (text: string): string => {

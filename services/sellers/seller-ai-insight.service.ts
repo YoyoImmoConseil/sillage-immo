@@ -2,7 +2,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { emitDomainEvent } from "@/lib/events/domain-events";
 import type { Database } from "@/types/db/supabase";
-import { callOpenAiChat } from "@/lib/ai/openai";
+import { callModelChat } from "@/lib/ai/model-gateway";
 import { getSellerMetadataSections, mergeSellerMetadata } from "./seller-metadata";
 import type { SellerAiInsight } from "@/types/domain/sellers";
 
@@ -73,7 +73,17 @@ export const generateSellerAiInsight = async (
     ],
   };
 
-  const chatResult = await callOpenAiChat({
+  const chatResult = await callModelChat(
+    {
+      purpose: "seller_leads.generate_ai_insight",
+      dataClass: "personnelle",
+      knownValues: [
+        { kind: "personne", value: leadRow.full_name },
+        { kind: "mail", value: leadRow.email },
+        { kind: "telephone", value: leadRow.phone },
+      ],
+    },
+    {
     model: "gpt-4o-mini",
     temperature: 0.2,
     responseFormat: { type: "json_object" },
@@ -90,7 +100,8 @@ export const generateSellerAiInsight = async (
     ],
     toolName: "seller_leads.generate_ai_insight",
     toolVersion: "1.0.0",
-  });
+    }
+  );
 
   const content = chatResult.content;
   if (content.trim().length === 0) {

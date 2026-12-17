@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { callOpenAiChat, UTILITY_CHAT_MODEL } from "@/lib/ai/openai";
+import { UTILITY_CHAT_MODEL } from "@/lib/ai/openai";
+import { callModelChat } from "@/lib/ai/model-gateway";
 import {
   VITRINE_HIGHLIGHT_MAX_LENGTH,
   VITRINE_HIGHLIGHTS_MAX,
@@ -224,7 +225,7 @@ export const suggestVitrineHighlights = async (propertyId: string): Promise<Vitr
   const facts = describePropertyForLlm(property);
   const description = (property.description ?? "").replace(/\s+/g, " ").trim().slice(0, 4000);
 
-  const result = await callOpenAiChat({
+  const result = await callModelChat({ purpose: "properties.vitrine_text", dataClass: "metier" }, {
     model: UTILITY_CHAT_MODEL,
     temperature: 0.4,
     maxTokens: 400,

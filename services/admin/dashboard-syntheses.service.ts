@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { callOpenAiChat } from "@/lib/ai/openai";
+import { callModelChat } from "@/lib/ai/model-gateway";
 import { logConversationTurn } from "@/lib/ai/conversation-logger";
 import {
   SILLAGE_AGENCY_KNOWLEDGE,
@@ -145,7 +145,7 @@ const computeSynthesis = async (
   const generatedAt = new Date().toISOString();
 
   try {
-    const chatResult = await callOpenAiChat({
+    const chatResult = await callModelChat({ purpose: `admin_dashboard.synthesis.${section}`, dataClass: "personnelle" }, {
       model: "gpt-4o-mini",
       temperature: 0.3,
       messages: [
