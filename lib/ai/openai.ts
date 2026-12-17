@@ -184,6 +184,10 @@ export const callOpenAiChat = async (
   const body: Record<string, unknown> = {
     model,
     messages: input.messages,
+    // Aucune conservation côté OpenAI : on ne dépend pas du réglage du compte
+    // (« journalisation par appel »). Exception possible seulement si elle est
+    // documentée et validée.
+    store: false,
   };
   if (typeof input.temperature === "number") body.temperature = input.temperature;
   if (typeof input.maxTokens === "number") body.max_tokens = input.maxTokens;

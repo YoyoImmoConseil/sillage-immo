@@ -248,6 +248,8 @@ const callOpenAi = async (input: {
       messages: input.messages,
       tools: input.tools,
       tool_choice: input.toolChoice ?? "auto",
+      // Aucune conservation côté OpenAI (voir lib/ai/openai.ts).
+      store: false,
     }),
     cache: "no-store",
   });
