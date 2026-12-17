@@ -2,6 +2,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 import { Resend } from "resend";
 import { escapeHtml, renderEmailLayout } from "./layout";
+import { routeOutgoingEmail } from "@/lib/env/runtime-environment";
 
 export type EmailAttachment = {
   filename: string;
@@ -255,6 +256,22 @@ const buildPortalAccessEmailPayload = (
   };
 };
 
+/**
+ * Hors production, un mail ne part pas chez son vrai destinataire : il est
+ * redirigé vers la boîte de test si elle est configurée, sinon il est retenu.
+ */
+const applyEnvironmentRouting = (payload: EmailPayload): EmailPayload | null => {
+  const routing = routeOutgoingEmail(payload.to);
+  if (routing.action === "send") return payload;
+  if (routing.action === "block") {
+    console.info("[email] envoi retenu hors production :", payload.subject);
+    return null;
+  }
+  return { ...payload, to: routing.to, subject: routing.subjectPrefix + payload.subject };
+};
+
+const BLOCKED_OUTSIDE_PRODUCTION = { sent: false as const, reason: "blocked_outside_production" as const };
+
 const sendWithResend = async (payload: EmailPayload) => {
   if (!isResendConfigured()) {
     return { sent: false as const, reason: "resend_not_configured" as const };
@@ -281,7 +298,8 @@ const sendWithResend = async (payload: EmailPayload) => {
 };
 
 export const sendOtpEmail = async (email: string, code: string) => {
-  const payload = buildOtpEmailPayload(email, code);
+  const payload = applyEnvironmentRouting(buildOtpEmailPayload(email, code));
+  if (!payload) return BLOCKED_OUTSIDE_PRODUCTION;
   if (isResendConfigured()) {
     return sendWithResend(payload);
   }
@@ -301,7 +319,9 @@ export const sendOtpEmail = async (email: string, code: string) => {
   return { sent: true as const, provider: "smtp" as const };
 };
 
-export const sendTransactionalEmail = async (payload: EmailPayload) => {
+export const sendTransactionalEmail = async (requested: EmailPayload) => {
+  const payload = applyEnvironmentRouting(requested);
+  if (!payload) return BLOCKED_OUTSIDE_PRODUCTION;
   if (isResendConfigured()) {
     return sendWithResend(payload);
   }
@@ -328,10 +348,13 @@ export const sendClientPortalAccessEmail = async (input: {
   firstName?: string | null;
   summaryLines?: string[];
 }) => {
-  const payload = buildPortalAccessEmailPayload(input.email, input.accessLink, input.context, {
-    firstName: input.firstName,
-    summaryLines: input.summaryLines,
-  });
+  const payload = applyEnvironmentRouting(
+    buildPortalAccessEmailPayload(input.email, input.accessLink, input.context, {
+      firstName: input.firstName,
+      summaryLines: input.summaryLines,
+    })
+  );
+  if (!payload) return BLOCKED_OUTSIDE_PRODUCTION;
 
   if (isResendConfigured()) {
     return sendWithResend(payload);

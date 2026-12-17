@@ -14,6 +14,7 @@ import { sendBuyerFollowupNotification } from "@/lib/email/buyer-followup";
 import { SITE_URL } from "@/lib/seo/site";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { createClientPortalAccessLink } from "@/services/clients/client-portal-magic-link.service";
+import { isExternalEffectAllowed } from "@/lib/env/runtime-environment";
 
 /**
  * Relances acquéreurs : enregistrement des réponses reçues par les liens
@@ -213,6 +214,8 @@ const pushFollowupWebhook = async (input: {
 }) => {
   const url = process.env.BUYER_FOLLOWUP_WEBHOOK_URL?.trim();
   if (!url) return;
+  // Hors production, la relance ne déclenche rien à l'extérieur.
+  if (!isExternalEffectAllowed("followup_webhook")) return;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {

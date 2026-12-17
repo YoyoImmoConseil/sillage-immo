@@ -9,6 +9,7 @@ import type {
   MyNotaryRegisterEntriesPage,
   MyNotaryRegisterType,
 } from "./types";
+import { isExternalEffectAllowed } from "@/lib/env/runtime-environment";
 
 // Minimal HTTP client for the MyNotary Public API
 // (https://dev.mynotary.fr/external). We only ship what the inbound
@@ -94,6 +95,11 @@ const computeBackoffMs = (attempt: number, retryAfter?: string | null) => {
 const callMyNotary = async <TResponse>(
   options: FetchOptions
 ): Promise<TResponse> => {
+  // Hors production, on lit MyNotary mais on n'y écrit jamais.
+  if (options.method !== "GET" && !isExternalEffectAllowed("mynotary_write")) {
+    throw new Error(`MyNotary ${options.method} ${options.path} refusé hors production.`);
+  }
+
   const apiKey = process.env.MYNOTARY_API_KEY;
   if (!apiKey) {
     throw new Error(

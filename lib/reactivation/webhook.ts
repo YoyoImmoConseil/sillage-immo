@@ -1,4 +1,5 @@
 import { OWNER_RESPONSE_LABELS, type OwnerResponse } from "@/lib/reactivation/model";
+import { isExternalEffectAllowed } from "@/lib/env/runtime-environment";
 
 /**
  * Webhook sortant de la réactivation (REACTIVATION_WEBHOOK_URL, sinon
@@ -64,6 +65,8 @@ export const resolveReactivationWebhookUrl = (): string | null =>
 export const pushReactivationWebhook = async (input: ReactivationWebhookInput): Promise<void> => {
   const url = resolveReactivationWebhookUrl();
   if (!url) return;
+  // Hors production, la réactivation ne déclenche rien à l'extérieur.
+  if (!isExternalEffectAllowed("reactivation_webhook")) return;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REACTIVATION_WEBHOOK_TIMEOUT_MS);
   try {
