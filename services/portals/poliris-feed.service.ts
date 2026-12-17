@@ -55,6 +55,24 @@ const loadPropertiesAndMedia = async (propertyIds: string[]) => {
 };
 
 /**
+ * Le fichier de test doit montrer les deux cas (vente et location) : on
+ * alterne les deux types, du plus récent au plus ancien, jusqu'au plafond.
+ */
+export const pickTestSample = <T extends { businessType: string; result: PolirisListingResult }>(
+  items: T[],
+  max: number
+) => {
+  const sales = items.filter((item) => item.businessType !== "rental");
+  const rentals = items.filter((item) => item.businessType === "rental");
+  const picked: PolirisListingResult[] = [];
+  for (let i = 0; picked.length < max && (i < sales.length || i < rentals.length); i += 1) {
+    if (i < sales.length && picked.length < max) picked.push(sales[i].result);
+    if (i < rentals.length && picked.length < max) picked.push(rentals[i].result);
+  }
+  return picked;
+};
+
+/**
  * Fichier de test Poliris : au plus 5 annonces publiées sur le site, choisies
  * par identifiant (FIGARO_FEED_TEST_LISTING_IDS) ou, à défaut, les plus
  * récentes qui passent les contrôles obligatoires. Rien ici ne produit le
@@ -69,7 +87,7 @@ export const buildPolirisTestFeed = async (input: {
     Array.from(new Set(listings.map((listing) => listing.property_id)))
   );
 
-  const included: PolirisListingResult[] = [];
+  const valid: Array<{ result: PolirisListingResult; businessType: string }> = [];
   const excluded: PolirisListingResult[] = [];
   for (const listing of listings) {
     const property = properties.get(listing.property_id);
@@ -80,12 +98,10 @@ export const buildPolirisTestFeed = async (input: {
       media: media.get(property.id) ?? [],
       context: input.context,
     });
-    if (result.errors.length > 0) {
-      excluded.push(result);
-    } else if (included.length < POLIRIS_TEST_MAX_LISTINGS) {
-      included.push(result);
-    }
+    if (result.errors.length > 0) excluded.push(result);
+    else valid.push({ result, businessType: listing.business_type });
   }
+  const included = pickTestSample(valid, POLIRIS_TEST_MAX_LISTINGS);
 
   return {
     agencyId: input.context.agencyId,
