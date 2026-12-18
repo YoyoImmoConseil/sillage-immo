@@ -156,6 +156,9 @@ const dpeVersion = (date: string | null) => {
   return date < "2021-07-01" ? "DPE_v01-2011" : "DPE_v07-2021";
 };
 
+/** Types sans obligation de DPE dans le flux (pas de surface chauffée). */
+const DPE_EXEMPT_TYPES = new Set(["terrain", "parking/box"]);
+
 const normalizeLabel = (value: string | null) => {
   const label = value?.trim().toUpperCase() ?? null;
   if (!label) return null;
@@ -354,8 +357,13 @@ export const buildPolirisListing = (input: {
   if (dpeLabel) {
     f[177] = dpeLabel;
     if (dpeLabel !== "NS") f[176] = energy.dpeValue !== null ? Math.round(energy.dpeValue) : null;
-  } else if (polirisType === "appartement" || polirisType === "maison/villa") {
-    warnings.push("Étiquette DPE absente.");
+  } else if (!DPE_EXEMPT_TYPES.has(polirisType)) {
+    // Les portails refusent une annonce sans DPE (étiquette ou « non soumis ») :
+    // on l'écarte du flux plutôt que de l'envoyer vide.
+    errors.push("Étiquette DPE absente (ni classe A à G, ni « non soumis »).");
+  }
+  if (dpeLabel && dpeLabel !== "NS" && !gesLabel) {
+    errors.push("Étiquette GES absente alors que le DPE est renseigné.");
   }
   if (gesLabel) {
     f[179] = gesLabel;

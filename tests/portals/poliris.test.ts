@@ -284,4 +284,24 @@ describe("contrôles bloquants", () => {
     });
     expect(result.errors).toEqual(expect.arrayContaining(["Code postal absent ou incomplet.", "Descriptif absent ou trop court."]));
   });
+
+  it("écarte un logement sans DPE ni GES", () => {
+    const sansDpe = buildPolirisListing({
+      listing: makeListing(),
+      property: makeProperty({ legal: {} }),
+      media: [],
+      context,
+    });
+    expect(sansDpe.errors).toContain("Étiquette DPE absente (ni classe A à G, ni « non soumis »).");
+  });
+
+  it("n'exige pas de DPE pour un parking", () => {
+    const parking = buildPolirisListing({
+      listing: makeListing({ property_type: "parking" }),
+      property: makeProperty({ legal: {}, property_type: "parking" }),
+      media: [],
+      context,
+    });
+    expect(parking.errors.some((e) => e.startsWith("Étiquette DPE"))).toBe(false);
+  });
 });
