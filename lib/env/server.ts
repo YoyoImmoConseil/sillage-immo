@@ -34,6 +34,13 @@ export const serverEnv = {
   FIGARO_AGENCY_ID: process.env.FIGARO_AGENCY_ID ?? "",
   /** Identifiants d'annonces (property_listings.id) du fichier de test, séparés par des virgules. */
   FIGARO_FEED_TEST_LISTING_IDS: process.env.FIGARO_FEED_TEST_LISTING_IDS ?? "",
+  // API SeLoger Classifieds V4, Sandbox seulement (voir
+  // services/portals/seloger/sandbox-client.ts). Identifiants reçus de
+  // SeLoger le 21/12/2026, saisis par Yoann dans Vercel (type Secret).
+  SELOGER_CLIENT_ID: process.env.SELOGER_CLIENT_ID ?? "",
+  SELOGER_CLIENT_SECRET: process.env.SELOGER_CLIENT_SECRET ?? "",
+  /** Identifiant agence SeLoger (intermediary_id). */
+  SELOGER_INTERMEDIARY_ID: process.env.SELOGER_INTERMEDIARY_ID ?? "RC-1932450",
   /** URL du barème d'honoraires de l'agence (champ Poliris 307). */
   AGENCY_FEE_SCALE_URL: process.env.AGENCY_FEE_SCALE_URL ?? "",
   // 32+ random chars used by lib/ai/anonymous-session to sign the
