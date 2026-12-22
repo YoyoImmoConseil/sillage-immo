@@ -168,7 +168,10 @@ const buildMedia = (fields: PolirisFields, media: MediaRow[]) => {
   for (const slot of PHOTO_SLOTS) {
     const url = str(fields[slot.photo]);
     if (!url) continue;
-    const full = withTimestamp(url, stampByUrl.get(url) ?? null);
+    // L'API limite l'URL à 256 caractères : sans place pour l'horodatage, on
+    // envoie l'URL nue ; au-delà, la photo ne peut pas partir.
+    const stamped = withTimestamp(url, stampByUrl.get(url) ?? null);
+    const full = stamped.length <= 256 ? stamped : url;
     if (full.length > 256) continue;
     const title = plainText(fields[slot.title]);
     result.push(

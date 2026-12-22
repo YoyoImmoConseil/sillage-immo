@@ -16,8 +16,34 @@ const TOKEN_URL = "https://auth.api.seloger.com/oauth/token";
 /** User-Agent exigé par l'API : <logiciel>/<version> sans espace ni « / » dans les parties. */
 const USER_AGENT = `${SELOGER_SOURCE_SYSTEM}/${SELOGER_SOURCE_VERSION} node/${process.versions.node.split(".")[0]}`;
 
-export const isSelogerSandboxConfigured = () =>
-  Boolean(serverEnv.SELOGER_CLIENT_ID && serverEnv.SELOGER_CLIENT_SECRET && serverEnv.SELOGER_INTERMEDIARY_ID);
+/** Valeurs collées dans Vercel : on retire espaces, retours à la ligne et guillemets parasites. */
+const clean = (value: string) => value.trim().replace(/^["']|["']$/g, "").trim();
+
+const credentials = () => ({
+  clientId: clean(serverEnv.SELOGER_CLIENT_ID),
+  clientSecret: clean(serverEnv.SELOGER_CLIENT_SECRET),
+  intermediaryId: clean(serverEnv.SELOGER_INTERMEDIARY_ID),
+});
+
+export const isSelogerSandboxConfigured = () => {
+  const { clientId, clientSecret, intermediaryId } = credentials();
+  return Boolean(clientId && clientSecret && intermediaryId);
+};
+
+/**
+ * Forme des identifiants, sans jamais en montrer la valeur : sert à repérer
+ * une saisie inversée ou tronquée dans Vercel quand le jeton est refusé.
+ */
+export const describeSelogerCredentials = () => {
+  const { clientId, clientSecret, intermediaryId } = credentials();
+  return {
+    clientIdLength: clientId.length,
+    clientSecretLength: clientSecret.length,
+    intermediaryId,
+    rawHadExtraCharacters:
+      clientId !== serverEnv.SELOGER_CLIENT_ID || clientSecret !== serverEnv.SELOGER_CLIENT_SECRET,
+  };
+};
 
 /**
  * Le jeton dure 24 h et SeLoger vérifie, à la recette, qu'il est réutilisé et
@@ -33,17 +59,24 @@ const getToken = async () => {
     method: "POST",
     headers: { "Content-Type": "application/json", "User-Agent": USER_AGENT },
     body: JSON.stringify({
-      client_id: serverEnv.SELOGER_CLIENT_ID,
-      client_secret: serverEnv.SELOGER_CLIENT_SECRET,
+      client_id: credentials().clientId,
+      client_secret: credentials().clientSecret,
       grant_type: "client_credentials",
       audience: SELOGER_SANDBOX_AUDIENCE,
-      intermediary_id: serverEnv.SELOGER_INTERMEDIARY_ID,
+      intermediary_id: credentials().intermediaryId,
     }),
     cache: "no-store",
   });
-  const body = (await response.json().catch(() => null)) as { access_token?: string; expires_in?: number } | null;
+  const body = (await response.json().catch(() => null)) as {
+    access_token?: string;
+    expires_in?: number;
+    error?: string;
+    error_description?: string;
+  } | null;
   if (!response.ok || !body?.access_token) {
-    throw new Error(`Jeton SeLoger refusé (HTTP ${response.status}).`);
+    // Le message d'erreur du serveur d'authentification ne contient pas le secret.
+    const detail = [body?.error, body?.error_description].filter(Boolean).join(" : ");
+    throw new Error(`Jeton SeLoger refusé (HTTP ${response.status})${detail ? ` : ${detail}` : ""}.`);
   }
   cachedToken = { value: body.access_token, expiresAt: Date.now() + (body.expires_in ?? 86_400) * 1000 };
   return cachedToken.value;
