@@ -22,7 +22,7 @@ export type PolirisFeed = {
   csv: string;
 };
 
-const loadPublishedListings = async (listingIds: string[]) => {
+export const loadPublishedListings = async (listingIds: string[]) => {
   let query = supabaseAdmin
     .from("property_listings")
     .select("*")
@@ -35,7 +35,7 @@ const loadPublishedListings = async (listingIds: string[]) => {
   return (data ?? []) as ListingRow[];
 };
 
-const loadPropertiesAndMedia = async (propertyIds: string[]) => {
+export const loadPropertiesAndMedia = async (propertyIds: string[]) => {
   if (propertyIds.length === 0) return { properties: new Map<string, PropertyRow>(), media: new Map<string, MediaRow[]>() };
   const [propertiesResult, mediaResult] = await Promise.all([
     supabaseAdmin.from("properties").select("*").in("id", propertyIds),
