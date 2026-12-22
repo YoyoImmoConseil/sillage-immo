@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminRequestContext, hasAdminPermission } from "@/lib/admin/auth";
-import { isSelogerSandboxConfigured, selogerSandbox } from "@/services/portals/seloger/sandbox-client";
+import { describeSelogerCredentials, isSelogerSandboxConfigured, selogerSandbox } from "@/services/portals/seloger/sandbox-client";
 import {
   SELOGER_SANDBOX_MAX_LISTINGS,
   buildSelogerClassifieds,
@@ -37,6 +37,7 @@ export const GET = async (request: Request) => {
     return NextResponse.json({
       ok: true,
       configured: isSelogerSandboxConfigured(),
+      credentials: describeSelogerCredentials(),
       sample: sample.map((item) => item.listingId),
       listings: results.map((item) => ({
         listingId: item.listingId,
