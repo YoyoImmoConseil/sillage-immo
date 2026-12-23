@@ -60,6 +60,9 @@ const makeProperty = (overrides: Partial<PropertyRow> = {}): PropertyRow => ({
   vitrine_updated_by: null,
   vitrine_main_media_ref: null,
   vitrine_card_media_ref: null,
+  commercial_advice: null,
+  commercial_advice_updated_at: null,
+  commercial_advice_updated_by: null,
   ...overrides,
 });
 
