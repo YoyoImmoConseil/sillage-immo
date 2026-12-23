@@ -1,5 +1,5 @@
 // Déclaration minimale de fontkit (dépendance de @react-pdf/renderer, sans
-// typage livré) : juste ce qu'utilise services/vitrine/poster-metrics.ts.
+// typage livré) : juste ce qu'utilise services/print/text-metrics.ts.
 declare module "fontkit" {
   export interface FontkitGlyphRun {
     advanceWidth: number;
@@ -10,6 +10,7 @@ declare module "fontkit" {
     ascent: number;
     descent: number;
     layout(text: string): FontkitGlyphRun;
+    hasGlyphForCodePoint(codePoint: number): boolean;
   }
   export function openSync(path: string): FontkitFont;
 }

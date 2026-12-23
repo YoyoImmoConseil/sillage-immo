@@ -62,3 +62,12 @@ export const plural = (count: number, singular: string, pluralForm: string) =>
 
 export const sentence = (parts: Array<string | null>) =>
   parts.filter((part): part is string => Boolean(part)).join(" ");
+
+/** « NICE · ÉGLISE RUSSE » → « nice-eglise-russe », pour les noms de fichiers. */
+export const slugifyFileName = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase();
