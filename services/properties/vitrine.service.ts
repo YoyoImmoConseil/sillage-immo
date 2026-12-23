@@ -170,7 +170,8 @@ const truthyAmenities = (raw: Record<string, unknown>) => {
     .map(([key]) => key);
 };
 
-const describePropertyForLlm = (property: PropertyRow) => {
+/** Caractéristiques factuelles du bien pour les suggestions (sans propriétaire ni adresse). */
+export const describePropertyForLlm = (property: PropertyRow) => {
   const raw = asRecord(property.raw_payload) ?? {};
   const legal = asRecord(property.legal) ?? {};
   const facts: string[] = [];

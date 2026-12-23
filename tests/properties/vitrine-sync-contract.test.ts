@@ -41,6 +41,7 @@ vi.mock("@/lib/supabase/admin", () => ({
             select: () => ({
               maybeSingle: async () => ({
                 data: {
+                  ...patch,
                   vitrine_highlights: patch.vitrine_highlights,
                   vitrine_quartier: patch.vitrine_quartier,
                   vitrine_updated_at: patch.vitrine_updated_at,
@@ -58,6 +59,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { mapEstateToPropertyInsert } from "@/services/properties/sweepbright-sync.service";
 import { saveVitrineEditorial, VitrineValidationError } from "@/services/properties/vitrine.service";
+import { saveCommercialAdvice } from "@/services/fiche-commerciale/advice.service";
 import type { SweepBrightEstateData } from "@/types/api/sweepbright";
 
 const estate = {
@@ -76,6 +78,35 @@ describe("contrat fiche vitrine ↔ synchronisation SweepBright", () => {
     expect(vitrineKeys).toEqual([]);
     expect(payload).not.toHaveProperty("vitrine_highlights");
     expect(payload).not.toHaveProperty("vitrine_quartier");
+  });
+
+  it("le mapper SweepBright ne produit aucune colonne commercial_advice*", () => {
+    const keys = Object.keys(mapEstateToPropertyInsert(estate));
+    expect(keys.filter((key) => key.startsWith("commercial_advice"))).toEqual([]);
+  });
+
+  it("l'enregistrement de l'avis du conseiller n'écrit que les colonnes commercial_advice*", async () => {
+    db.updates.length = 0;
+    const result = await saveCommercialAdvice({
+      propertyId: "prop-1",
+      advice: "  Un studio au calme,\n à deux pas du tramway. ",
+      updatedBy: "yu@sillage-immo.com",
+    });
+    expect(db.updates).toHaveLength(1);
+    expect(Object.keys(db.updates[0].patch).sort()).toEqual([
+      "commercial_advice",
+      "commercial_advice_updated_at",
+      "commercial_advice_updated_by",
+    ]);
+    expect(result.advice).toBe("Un studio au calme, à deux pas du tramway.");
+  });
+
+  it("refuse un avis trop long sans rien écrire", async () => {
+    db.updates.length = 0;
+    await expect(
+      saveCommercialAdvice({ propertyId: "prop-1", advice: "é".repeat(351), updatedBy: null })
+    ).rejects.toThrow("351 caractères, maximum 350");
+    expect(db.updates).toHaveLength(0);
   });
 
   it("l'enregistrement de la fiche vitrine n'écrit que les colonnes vitrine_*", async () => {

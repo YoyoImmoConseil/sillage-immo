@@ -895,6 +895,9 @@ export type Database = {
           vitrine_updated_by: string | null;
           vitrine_main_media_ref: string | null;
           vitrine_card_media_ref: string | null;
+          commercial_advice: string | null;
+          commercial_advice_updated_at: string | null;
+          commercial_advice_updated_by: string | null;
         };
         Insert: {
           id?: string;
@@ -943,6 +946,9 @@ export type Database = {
           vitrine_updated_by?: string | null;
           vitrine_main_media_ref?: string | null;
           vitrine_card_media_ref?: string | null;
+          commercial_advice?: string | null;
+          commercial_advice_updated_at?: string | null;
+          commercial_advice_updated_by?: string | null;
         };
         Update: {
           id?: string;
@@ -991,6 +997,9 @@ export type Database = {
           vitrine_updated_by?: string | null;
           vitrine_main_media_ref?: string | null;
           vitrine_card_media_ref?: string | null;
+          commercial_advice?: string | null;
+          commercial_advice_updated_at?: string | null;
+          commercial_advice_updated_by?: string | null;
         };
         Relationships: [];
       };

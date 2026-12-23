@@ -11,6 +11,7 @@ import { AttachPropertyToProjectModal } from "./attach-property-to-project-modal
 import { PropertyDocumentsAdminPanel } from "./property-documents-admin-panel";
 import { PropertyVisitsAdminPanel } from "./property-visits-admin-panel";
 import { PropertyStatusPanel } from "./property-status-panel";
+import { PropertyCommercialPanel } from "./property-commercial-panel";
 import { PropertyVitrinePanel } from "./property-vitrine-panel";
 import { deriveVitrineQuartierFromTitle } from "@/lib/properties/vitrine-editorial";
 import { listVitrineMediaOptions } from "@/services/properties/vitrine.service";
@@ -198,6 +199,14 @@ export default async function AdminPropertyDetailPage({ params }: AdminPropertyD
           initialCardMediaRef={detail.property.vitrine_card_media_ref ?? null}
           initialUpdatedAt={detail.property.vitrine_updated_at ?? null}
           initialUpdatedBy={detail.property.vitrine_updated_by ?? null}
+        />
+
+        <PropertyCommercialPanel
+          propertyId={detail.property.id}
+          canEdit={hasAdminPermission(context, "properties.manage")}
+          initialAdvice={detail.property.commercial_advice ?? null}
+          initialUpdatedAt={detail.property.commercial_advice_updated_at ?? null}
+          initialUpdatedBy={detail.property.commercial_advice_updated_by ?? null}
         />
 
         {hasLocationMap ? (
