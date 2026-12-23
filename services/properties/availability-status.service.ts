@@ -6,6 +6,7 @@ import {
   isPublicAvailabilityStatus,
   type AdminAvailabilityStatus,
 } from "@/lib/properties/canonical-types";
+import { isBuyerFeeSale } from "@/lib/properties/sale-fees";
 import type { Database } from "@/types/db/supabase";
 
 type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
@@ -72,7 +73,9 @@ export const updatePropertyAvailabilityStatus = async (
   }
   const property = updatedPropertyData as PropertyRow;
 
-  const isPublic = isPublicAvailabilityStatus(input.availabilityStatus);
+  const isPublic =
+    isPublicAvailabilityStatus(input.availabilityStatus) &&
+    !isBuyerFeeSale(property.raw_payload, property.negotiation);
   const publicationStatus = isPublic ? "active" : "inactive";
 
   const { data: listingsData, error: listingsError } = await supabaseAdmin

@@ -6,18 +6,6 @@
 
 export const PAGE = { width: 1190.55, height: 841.89 } as const;
 
-export const COLORS = {
-  navy: "#141446",
-  sand: "#F4ECE4",
-  white: "#FFFFFF",
-} as const;
-
-export const FONTS = {
-  serif: "Playfair Display",
-  sans: "Montserrat",
-  text: "Hanken Grotesk",
-} as const;
-
 /** Carte marine à gauche. */
 export const CARD = { x: 30, y: 30, w: 352.5, h: 754.5, inset: 14.5 } as const;
 export const CARD_PHOTO = { x: 44.5, y: 44.5, w: 323.5, h: 218 } as const;

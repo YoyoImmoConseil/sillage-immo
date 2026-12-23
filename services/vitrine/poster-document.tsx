@@ -1,12 +1,9 @@
-import path from "node:path";
 import {
   Document,
-  Font,
   Image,
   Line,
   Page,
   Polygon,
-  Rect,
   StyleSheet,
   Svg,
   Text,
@@ -14,6 +11,7 @@ import {
 } from "@react-pdf/renderer";
 import React, { type ReactElement } from "react";
 
+import { COLORS, FONTS } from "@/lib/print/brand";
 import type { VitrinePosterContent } from "@/lib/vitrine/poster-content";
 import {
   CLIMATE_LETTER_LIGHT,
@@ -24,15 +22,15 @@ import {
   ENERGY_SCALE_COLORS,
   resolveDpeValuePlacement,
   type DpeClass,
-} from "@/lib/vitrine/dpe";
-import { measurePosterText } from "./poster-metrics";
+} from "@/lib/print/dpe";
+import { AbsText, QrCode, registerPrintFonts, type PrintImage, type PrintLogo } from "@/services/print/pdf-primitives";
+import { measurePrintText } from "@/services/print/text-metrics";
 import {
   CARD,
   CARD_CENTER_X,
   CARD_PHOTO,
   CARD_RHYTHM,
   CARD_TEXT_WIDTH,
-  COLORS,
   SEPARATOR,
   DPE_BLOCK,
   DPE_COLUMN_RIGHT,
@@ -40,7 +38,6 @@ import {
   DPE_SCALE_LABEL_TOP,
   DPE_TEXT,
   DPE_TITLE_TOP,
-  FONTS,
   FOOTER,
   LOGO,
   MAIN_PHOTO,
@@ -59,63 +56,15 @@ import {
   VITRINE_QR_CAPTION,
 } from "@/lib/vitrine/poster-copy";
 
-export type VitrinePosterImage = { data: Buffer; format: "jpg" | "png" };
-export type VitrinePosterLogo = VitrinePosterImage & { width: number; height: number };
-
 export type VitrinePosterDocumentProps = {
   content: VitrinePosterContent;
-  mainPhoto: VitrinePosterImage | null;
-  cardPhoto: VitrinePosterImage | null;
-  logo: VitrinePosterLogo;
+  mainPhoto: PrintImage | null;
+  cardPhoto: PrintImage | null;
+  logo: PrintLogo;
   /** Matrice du QR : `modules[y][x]` vrai pour un module sombre. */
   qrModules: boolean[][];
   /** Filigrane « aperçu » quand des données bloquantes manquent. */
   draftWatermark?: string | null;
-};
-
-// --- Polices -------------------------------------------------------------------
-
-const FONT_DIR = path.join(process.cwd(), "assets", "vitrine", "fonts");
-
-let fontsRegistered = false;
-export const registerVitrineFonts = () => {
-  if (fontsRegistered) return;
-  fontsRegistered = true;
-  Font.register({
-    family: FONTS.serif,
-    fonts: [
-      { src: path.join(FONT_DIR, "PlayfairDisplay-Regular.ttf"), fontWeight: 400 },
-      { src: path.join(FONT_DIR, "PlayfairDisplay-Bold.ttf"), fontWeight: 700 },
-    ],
-  });
-  Font.register({
-    family: FONTS.sans,
-    fonts: [
-      { src: path.join(FONT_DIR, "Montserrat-Regular.ttf"), fontWeight: 400 },
-      { src: path.join(FONT_DIR, "Montserrat-Bold.ttf"), fontWeight: 700 },
-    ],
-  });
-  Font.register({
-    family: FONTS.text,
-    fonts: [
-      // Hanken Grotesk (OFL) : successeur libre de HK Grotesk, même dessin,
-      // jeu de glyphes complet (« m² » notamment, absent du sous-ensemble
-      // HK Grotesk du site).
-      { src: path.join(FONT_DIR, "HankenGrotesk-Regular.ttf"), fontWeight: 400 },
-      { src: path.join(FONT_DIR, "HankenGrotesk-Bold.ttf"), fontWeight: 700 },
-    ],
-  });
-  // Pas de césure : les mots de l'affiche ne doivent jamais être coupés.
-  Font.registerHyphenationCallback((word) => [word]);
-};
-
-// Décalage entre le haut de la boîte de texte react-pdf (lineHeight = 1) et le
-// haut des capitales, en fraction de la taille : calibré sur le rendu réel pour
-// retomber sur les cotes mesurées de la V2.
-const CAP_TOP_OFFSET: Record<string, number> = {
-  [FONTS.serif]: 0.3,
-  [FONTS.sans]: 0.05,
-  [FONTS.text]: 0.22,
 };
 
 // Texte du ruban (Montserrat Bold, boîte sans position absolue dans une vue
@@ -126,50 +75,6 @@ const CAP_TOP_OFFSET: Record<string, number> = {
 const RIBBON_CAP_TOP_OFFSET = 0.268;
 const RIBBON_CAP_HEIGHT = 0.7;
 const RIBBON_TEXT_BOX_WIDTH = 360;
-
-type AbsTextProps = {
-  font: string;
-  size: number;
-  weight?: 400 | 700;
-  color?: string;
-  top: number;
-  left?: number;
-  width?: number;
-  align?: "left" | "center" | "right";
-  lineHeight?: number;
-  children: string;
-};
-
-/** Texte positionné par le haut de ses capitales, comme mesuré sur la V2. */
-const AbsText = ({
-  font,
-  size,
-  weight = 400,
-  color = COLORS.sand,
-  top,
-  left = 0,
-  width,
-  align = "left",
-  lineHeight = 1,
-  children,
-}: AbsTextProps) => (
-  <Text
-    style={{
-      position: "absolute",
-      top: top - CAP_TOP_OFFSET[font] * size,
-      left,
-      width,
-      fontFamily: font,
-      fontSize: size,
-      fontWeight: weight,
-      color,
-      textAlign: align,
-      lineHeight,
-    }}
-  >
-    {children}
-  </Text>
-);
 
 const Separator = ({ top }: { top: number }) => (
   <View
@@ -238,7 +143,7 @@ const estimateCharacteristicsLines = (text: string) => {
   return Math.max(1, Math.ceil((text.length * 5.6) / CARD_TEXT_WIDTH));
 };
 
-const Card = ({ content, photo }: { content: VitrinePosterContent; photo: VitrinePosterImage | null }) => {
+const Card = ({ content, photo }: { content: VitrinePosterContent; photo: PrintImage | null }) => {
   const rhythm = computeCardRhythm(
     content.legalLines.length,
     content.highlights.length,
@@ -450,7 +355,7 @@ const Scale = ({ x, columnRight, selected, value, unit, colors, lightLetters }: 
         insidePadding: DPE_SCALE.insidePadding,
         fontSize: DPE_SCALE.valueSize,
         minFontSize: DPE_SCALE.valueMinSize,
-        measure: (size) => measurePosterText("sans-bold", valueText, size),
+        measure: (size) => measurePrintText("sans-bold", valueText, size),
       })
     : null;
   const widest = DPE_BAR_WIDTHS.G + selectedOutline + 2;
@@ -589,11 +494,9 @@ const DpeBlock = ({ content }: { content: VitrinePosterContent }) => (
 
 // --- Bloc QR --------------------------------------------------------------------------
 
-const QrBlock = ({ modules, logo }: { modules: boolean[][]; logo: VitrinePosterLogo }) => {
+const QrBlock = ({ modules, logo }: { modules: boolean[][]; logo: PrintLogo }) => {
   const frameLeft = QR_BLOCK.x + (QR_BLOCK.w - QR_FRAME.size) / 2;
   const inner = QR_FRAME.size - QR_FRAME.padding * 2;
-  const count = modules.length;
-  const moduleSize = count > 0 ? inner / count : 0;
   const logoHeight = (LOGO.width * logo.height) / logo.width;
   return (
     <>
@@ -618,20 +521,7 @@ const QrBlock = ({ modules, logo }: { modules: boolean[][]; logo: VitrinePosterL
           borderRadius: 4,
         }}
       />
-      {count > 0 ? (
-        <Svg
-          style={{ position: "absolute", left: frameLeft + QR_FRAME.padding, top: QR_FRAME.top + QR_FRAME.padding }}
-          width={inner}
-          height={inner}
-          viewBox={`0 0 ${count} ${count}`}
-        >
-          {modules.flatMap((row, y) =>
-            row.map((dark, x) =>
-              dark ? <Rect key={`${x}-${y}`} x={x} y={y} width={1.02} height={1.02} fill={COLORS.navy} /> : null
-            )
-          )}
-        </Svg>
-      ) : null}
+      <QrCode modules={modules} left={frameLeft + QR_FRAME.padding} top={QR_FRAME.top + QR_FRAME.padding} size={inner} />
       <AbsText font={FONTS.sans} size={9} weight={700} top={QR_CAPTION_TOP} left={QR_BLOCK.x} width={QR_BLOCK.w} align="center">
         {VITRINE_QR_CAPTION}
       </AbsText>
@@ -664,7 +554,7 @@ export const VitrinePosterDocument = ({
   qrModules,
   draftWatermark,
 }: VitrinePosterDocumentProps): ReactElement => {
-  registerVitrineFonts();
+  registerPrintFonts();
   return (
     <Document title={`Fiche vitrine — ${content.locationLine}`} author="Sillage Immo" language="fr">
       <Page size="A3" orientation="landscape" style={styles.page}>

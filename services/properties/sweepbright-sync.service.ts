@@ -11,6 +11,7 @@ import { recomputeMatchesForProperty } from "@/services/buyers/buyer-matching.se
 import { processBuyerAlerts, processPriceDropAlerts } from "@/services/buyers/buyer-alert.service";
 import { detectPriceDrop } from "@/lib/buyers/match-scoring";
 import { isPublicAvailabilityStatus } from "@/lib/properties/canonical-types";
+import { isBuyerFeeSale } from "@/lib/properties/sale-fees";
 import { ensureContactIdentity } from "@/services/contacts/contact-identity.service";
 import {
   readSweepBrightProjectionSnapshot,
@@ -431,7 +432,10 @@ const upsertPropertyProjection = async (
   // `withdrawn`, `null`, ...) is ingested but kept hidden (`is_published=false`,
   // `publication_status="inactive"`) until SweepBright moves the estate to a public
   // status. This is enforced server-side at the ingestion source of truth.
-  const isPubliclyVisible = isPublicAvailabilityStatus(estate.status);
+  // A sale with buyer-paid fees is never published: the fee scale only allows
+  // vendor-paid mandates (see `lib/properties/sale-fees.ts`).
+  const isPubliclyVisible =
+    isPublicAvailabilityStatus(estate.status) && !isBuyerFeeSale(estate, estate.negotiation);
   const nowIso = new Date().toISOString();
 
   const { data: listingData, error: listingError } = await supabaseAdmin

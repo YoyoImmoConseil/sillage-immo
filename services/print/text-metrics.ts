@@ -3,20 +3,22 @@ import path from "node:path";
 import { openSync, type FontkitFont } from "fontkit";
 
 /**
- * Mesure de texte avec les polices embarquées de l'affiche (les mêmes
+ * Mesure de texte avec les polices embarquées des supports imprimés (les mêmes
  * fichiers que ceux enregistrés dans react-pdf), pour décider d'un placement
  * avant le rendu — par exemple la valeur DPE, dehors ou dans la flèche.
  */
-export type PosterFontFace = "sans-bold";
+export type PrintFontFace = "sans-bold" | "serif-bold" | "text-regular";
 
 const FONT_DIR = path.join(process.cwd(), "assets", "vitrine", "fonts");
-const FONT_FILES: Record<PosterFontFace, string> = {
+const FONT_FILES: Record<PrintFontFace, string> = {
   "sans-bold": "Montserrat-Bold.ttf",
+  "serif-bold": "PlayfairDisplay-Bold.ttf",
+  "text-regular": "HankenGrotesk-Regular.ttf",
 };
 
-const cache = new Map<PosterFontFace, FontkitFont>();
+const cache = new Map<PrintFontFace, FontkitFont>();
 
-const loadFont = (face: PosterFontFace): FontkitFont => {
+const loadFont = (face: PrintFontFace): FontkitFont => {
   const cached = cache.get(face);
   if (cached) return cached;
   const font = openSync(path.join(FONT_DIR, FONT_FILES[face]));
@@ -25,7 +27,7 @@ const loadFont = (face: PosterFontFace): FontkitFont => {
 };
 
 /** Largeur d'avance du texte (pt) à la taille donnée, sans interlettrage. */
-export const measurePosterText = (face: PosterFontFace, text: string, size: number): number => {
+export const measurePrintText = (face: PrintFontFace, text: string, size: number): number => {
   const font = loadFont(face);
   return (font.layout(text).advanceWidth / font.unitsPerEm) * size;
 };
