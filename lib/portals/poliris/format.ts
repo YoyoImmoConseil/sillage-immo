@@ -61,13 +61,19 @@ const formatValue = (value: PolirisValue) => {
   return value.replace(/["\u201c\u201d]/g, "'").replace(/\|/g, "/").replace(/\r?\n/g, "<br>");
 };
 
-export const serializePolirisLine = (fields: PolirisFields) => {
+/**
+ * Figaro (doc FCMS v1.05) termine chaque ligne par « !# » ; l'exemple de
+ * Bien'ici (Poliris 4.12) n'en met pas après le dernier champ.
+ */
+export type PolirisLineOptions = { trailingSeparator?: boolean };
+
+export const serializePolirisLine = (fields: PolirisFields, options: PolirisLineOptions = {}) => {
   const cells: string[] = [];
   for (let rank = 1; rank <= POLIRIS_FIELD_COUNT; rank += 1) {
     cells.push(`"${formatValue(fields[rank])}"`);
   }
-  return `${cells.join("!#")}!#`;
+  return `${cells.join("!#")}${options.trailingSeparator === false ? "" : "!#"}`;
 };
 
-export const serializePolirisFile = (lines: PolirisFields[]) =>
-  lines.map(serializePolirisLine).join("\r\n") + (lines.length ? "\r\n" : "");
+export const serializePolirisFile = (lines: PolirisFields[], options: PolirisLineOptions = {}) =>
+  lines.map((line) => serializePolirisLine(line, options)).join("\r\n") + (lines.length ? "\r\n" : "");
