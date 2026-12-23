@@ -7,7 +7,7 @@ import {
   VITRINE_POSTER_MODEL_LABELS,
   VITRINE_RIBBONS,
 } from "@/lib/vitrine/poster-status";
-import { COLORS } from "@/lib/vitrine/poster-layout";
+import { COLORS } from "@/lib/print/brand";
 
 const sale = (status: string | null | undefined) => resolveVitrinePosterModel({ availabilityStatus: status, transaction: "sale" });
 const rental = (status: string | null | undefined) => resolveVitrinePosterModel({ availabilityStatus: status, transaction: "rental" });

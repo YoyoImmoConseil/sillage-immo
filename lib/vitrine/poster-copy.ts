@@ -1,12 +1,14 @@
+import { buildLegalFooter } from "@/lib/print/legal-footer";
+
 /**
  * Fiche vitrine — textes constants de l'affiche (pied de page, QR, titres).
- * Une seule source pour la raison sociale : SARL, comme sur MyNotary.
+ * La raison sociale vient du pied de page commun (`lib/print/legal-footer.ts`).
  */
 
-export const VITRINE_FOOTER =
-  "Sillage Immo · IMMO CONSEIL, SARL au capital de 8 003,57 € · 35 rue Arson, 06300 Nice · 04 23 45 04 85 · " +
-  "RCS Nice 344 290 705 · Carte professionnelle CPI 0605 2018 000 036 059 délivrée par la CCI Nice Côte d’Azur · " +
-  "Garantie financière QBE 110 000 € · Barème des honoraires consultable en agence et sur sillage-immo.com";
+export const VITRINE_FOOTER = buildLegalFooter({
+  phone: "04 23 45 04 85",
+  ending: "Barème des honoraires consultable en agence et sur sillage-immo.com",
+});
 
 export const VITRINE_QR_CAPTION = "SCANNEZ · FICHE & VISITE 3D";
 export const VITRINE_DPE_TITLE = "PERFORMANCE ÉNERGÉTIQUE ET CLIMATIQUE";
@@ -37,6 +39,3 @@ export const VITRINE_PROPERTY_TYPE_LABELS: Record<string, string> = {
   building: "Immeuble",
   warehouse: "Entrepôt",
 };
-
-/** Types de biens qui ne sont jamais en copropriété par nature. */
-export const NON_CONDO_PROPERTY_TYPES = new Set(["house", "villa", "townhouse", "land", "building", "warehouse"]);

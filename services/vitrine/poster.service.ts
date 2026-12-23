@@ -4,10 +4,12 @@ import { createElement, type ReactElement } from "react";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SITE_URL } from "@/lib/seo/site";
 import { buildVitrinePosterContent, type VitrinePosterContent } from "@/lib/vitrine/poster-content";
-import { buildQrModules } from "@/lib/vitrine/qr";
+import { buildQrModules } from "@/lib/print/qr";
 import type { Database } from "@/types/db/supabase";
-import { VitrinePosterDocument, type VitrinePosterImage } from "./poster-document";
-import { loadPosterLogo, preparePosterPhoto } from "./poster-images.service";
+import { CARD_PHOTO, MAIN_PHOTO } from "@/lib/vitrine/poster-layout";
+import { loadPrintLogo, preparePrintPhoto } from "@/services/print/images.service";
+import type { PrintImage } from "@/services/print/pdf-primitives";
+import { VitrinePosterDocument } from "./poster-document";
 
 type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
 type ListingRow = Database["public"]["Tables"]["property_listings"]["Row"];
@@ -28,6 +30,9 @@ export type VitrinePosterResult = VitrinePosterDiagnostics & {
   /** Statut SweepBright lu (ou simulé en recette) au moment du rendu. */
   availabilityStatus: string | null;
 };
+
+/** Plafond de largeur des photos (décision validée) et seuil d'alerte. */
+const PHOTO_LIMITS = { maxWidthPx: 3500, warnBelowPx: 1600, printLabel: "A3" } as const;
 
 const slugify = (value: string) =>
   value
@@ -129,22 +134,22 @@ export const buildVitrinePoster = async (input: {
   const cardMedia = pickMedia(property.vitrine_card_media_ref, media[1] ?? media[0] ?? null, "Photo de la carte");
   const photoUrl = (row: MediaRow | null) => row?.cached_url ?? row?.remote_url ?? null;
 
-  let mainPhoto: VitrinePosterImage | null = null;
-  let cardPhoto: VitrinePosterImage | null = null;
+  let mainPhoto: PrintImage | null = null;
+  let cardPhoto: PrintImage | null = null;
   const mainUrl = photoUrl(mainMedia);
   const cardUrl = photoUrl(cardMedia);
   if (mainUrl) {
-    const prepared = await preparePosterPhoto({ url: mainUrl, label: "Photo principale", slot: "main" });
+    const prepared = await preparePrintPhoto({ url: mainUrl, label: "Photo principale", slot: MAIN_PHOTO, ...PHOTO_LIMITS });
     mainPhoto = prepared.image;
     if (prepared.warning) warnings.push(prepared.warning);
   }
   if (cardUrl) {
-    const prepared = await preparePosterPhoto({ url: cardUrl, label: "Photo de la carte", slot: "card" });
+    const prepared = await preparePrintPhoto({ url: cardUrl, label: "Photo de la carte", slot: CARD_PHOTO, ...PHOTO_LIMITS });
     cardPhoto = prepared.image;
     if (prepared.warning) warnings.push(prepared.warning);
   }
 
-  const logo = await loadPosterLogo();
+  const logo = await loadPrintLogo();
   const qrModules = buildQrModules(built.content.qrUrl);
 
   const element = createElement(VitrinePosterDocument, {

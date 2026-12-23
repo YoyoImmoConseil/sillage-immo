@@ -1,25 +1,12 @@
 import type { Database } from "@/types/db/supabase";
-import { fromCents, toCents } from "@/lib/properties/money";
+import { fromCents } from "@/lib/properties/money";
 import { inferListingTransactionKind } from "@/lib/properties/listing-price";
-import {
-  buildPropertyDerivedFields,
-  buildPropertyEnergySnapshot,
-} from "@/services/properties/property-presentation";
-import {
-  DPE_BLANK_SENTENCE,
-  DPE_EXEMPT_SENTENCE,
-  GEORISQUES_SENTENCE,
-  dpeClassesSentence,
-  dpeExcessiveSentence,
-  resolveDpeStatus,
-  type DpeClass,
-} from "./dpe";
-import {
-  NON_CONDO_PROPERTY_TYPES,
-  VITRINE_FOOTER,
-  VITRINE_HEADLINE,
-  VITRINE_PROPERTY_TYPE_LABELS,
-} from "./poster-copy";
+import { buildPropertyDerivedFields } from "@/services/properties/property-presentation";
+import { buildCondoMentions } from "@/lib/print/condo";
+import { buildEnergySection, type EnergyBlock } from "@/lib/print/energy";
+import { NBSP, asNumber, asRecord, formatArea, formatEuros, formatLegalEuros, plural, readPath } from "@/lib/print/format";
+import { buildSaleFeeMentions } from "@/lib/print/sale-fees";
+import { VITRINE_FOOTER, VITRINE_HEADLINE, VITRINE_PROPERTY_TYPE_LABELS } from "./poster-copy";
 import {
   CLOSED_POSTER_MODELS,
   VITRINE_POSTER_HEADLINES,
@@ -36,16 +23,6 @@ type ListingRow = Pick<
   Database["public"]["Tables"]["property_listings"]["Row"],
   "price_amount" | "canonical_path" | "business_type" | "is_published" | "publication_status"
 >;
-
-export type VitrineEnergyBlock =
-  | {
-      kind: "scales";
-      energyClass: DpeClass;
-      energyValue: number | null;
-      climateClass: DpeClass;
-      climateValue: number | null;
-    }
-  | { kind: "text" };
 
 /**
  * Contenu textuel de l'affiche, entièrement calculé : le rendu PDF n'a plus
@@ -66,7 +43,7 @@ export type VitrinePosterContent = {
   highlights: string[];
   characteristicsLine: string;
   reference: string | null;
-  energy: VitrineEnergyBlock;
+  energy: EnergyBlock;
   dpeParagraph: string;
   qrUrl: string;
   footer: string;
@@ -80,71 +57,10 @@ export type VitrinePosterContentResult = {
   warnings: string[];
 };
 
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-
-const asNumber = (value: unknown): number | null => {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value.trim()) {
-    const parsed = Number(value.replace(",", "."));
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-};
-
-const readPath = (root: unknown, path: string[]): unknown => {
-  let current: unknown = root;
-  for (const key of path) {
-    const record = asRecord(current);
-    if (!record) return undefined;
-    current = record[key];
-  }
-  return current;
-};
-
-const NBSP = " ";
-
-export const formatEuros = (amount: number, options?: { decimals?: number }) => {
-  const decimals = options?.decimals ?? 0;
-  const formatted = new Intl.NumberFormat("fr-FR", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(amount);
-  // Intl sépare les milliers par une espace fine insécable (U+202F) que les
-  // polices embarquées n'ont pas : on la remplace par l'espace insécable.
-  return `${formatted.replace(/[\u202f\u00a0 ]/g, NBSP)}${NBSP}€`;
-};
-
-/**
- * Montant légal en centimes : les centimes ne s'écrivent que s'il y en a
- * (« 392,21 € TTC » mais « 830 € »). Un montant d'honoraires arrondi sur
- * l'affiche serait inexact face au bail et au site, qui écrivent les centimes.
- */
-export const formatLegalEuros = (cents: number) =>
-  formatEuros(fromCents(cents), { decimals: cents % 100 === 0 ? 0 : 2 });
-
-// « 32,18 m² », « 4,70 m² », « 89 m² » : deux décimales dès qu'il y en a.
-export const formatArea = (value: number) => {
-  const decimals = Number.isInteger(value) ? 0 : 2;
-  const formatted = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
-    .format(value)
-    .replace(/[\u202f\u00a0 ]/g, NBSP);
-  return `${formatted}${NBSP}m²`;
-};
-
-const formatPercent = (value: number) =>
-  `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value)}${NBSP}%`;
-
-const plural = (count: number, singular: string, pluralForm: string) =>
-  `${count}${NBSP}${count > 1 ? pluralForm : singular}`;
-
 const propertyTypeLabel = (propertyType: string | null) => {
   const key = (propertyType ?? "").trim().toLowerCase();
   return VITRINE_PROPERTY_TYPE_LABELS[key] ?? (key ? key[0].toUpperCase() + key.slice(1) : "Bien");
 };
-
-const isNonCondoType = (propertyType: string | null) =>
-  NON_CONDO_PROPERTY_TYPES.has((propertyType ?? "").trim().toLowerCase());
 
 const buildReference = (raw: Record<string, unknown> | null) => {
   const candidate =
@@ -153,8 +69,6 @@ const buildReference = (raw: Record<string, unknown> | null) => {
   const text = String(candidate).trim();
   return /^\d{1,8}$/.test(text) ? text : null;
 };
-
-const sentence = (parts: Array<string | null>) => parts.filter((part): part is string => Boolean(part)).join(" ");
 
 export const buildVitrinePosterContent = (input: {
   property: PropertyRow;
@@ -165,7 +79,6 @@ export const buildVitrinePosterContent = (input: {
   const errors: string[] = [];
   const warnings: string[] = [];
   const raw = asRecord(property.raw_payload);
-  const legal = asRecord(property.legal);
   const transaction = inferListingTransactionKind(property.negotiation);
   const priceAmount = listing?.price_amount ?? asNumber(readPath(raw, ["price", "amount"]));
   const derived = buildPropertyDerivedFields(property, priceAmount);
@@ -244,26 +157,9 @@ export const buildVitrinePosterContent = (input: {
     } else {
       priceLine = formatEuros(priceAmount);
     }
-    const bearer = derived.price.feeChargeBearer;
-    if (bearer === "vendor") {
-      legalLines.push("Honoraires à la charge du vendeur");
-    } else if (bearer === "buyer") {
-      const percentage = asNumber(raw?.buyer_percentage);
-      const feeCents = derived.price.feeAmountCents;
-      const priceCents = toCents(priceAmount);
-      if (percentage && percentage > 0) {
-        legalLines.push(`Honoraires à la charge de l’acquéreur : ${formatPercent(percentage)} TTC`);
-      } else {
-        legalLines.push("Honoraires à la charge de l’acquéreur");
-      }
-      if (typeof feeCents === "number" && typeof priceCents === "number" && priceCents > feeCents) {
-        legalLines.push(`Prix hors honoraires : ${formatEuros(fromCents(priceCents - feeCents))}`);
-      } else {
-        warnings.push("Honoraires acquéreur : montant non calculable, le prix hors honoraires n'est pas affiché.");
-      }
-    } else {
-      errors.push("Charge des honoraires non renseignée dans SweepBright (ni vendeur ni acquéreur).");
-    }
+    const fees = buildSaleFeeMentions(derived.price.feeChargeBearer);
+    legalLines.push(...fees.lines);
+    errors.push(...fees.errors);
   } else {
     // Mentions de l'arrêté du 10 janvier 2017 (art. 4), une par ligne pour
     // tenir dans la carte : loyer CC « / mois », provisions sur charges,
@@ -304,37 +200,10 @@ export const buildVitrinePosterContent = (input: {
   }
 
   // --- Copropriété -----------------------------------------------------------
-  const totalLots = asNumber(readPath(raw, ["building", "units_of_building"]));
-  const residentialLots = asNumber(readPath(raw, ["building", "construction", "residential_lots"]));
-  const annualCharges = asNumber(readPath(raw, ["price_yearly_budgeted_building_costs", "amount"]));
-  const hasLots = (totalLots ?? residentialLots) !== null;
-  const isCondo = hasLots || !isNonCondoType(property.property_type);
-
-  if (transaction === "sale" && isCondo) {
-    if (!hasLots) {
-      errors.push("Copropriété : nombre de lots absent dans SweepBright (ou bien à marquer hors copropriété).");
-    } else {
-      const lots = totalLots ?? residentialLots;
-      const line =
-        typeof totalLots === "number" && typeof residentialLots === "number" && residentialLots < totalLots
-          ? `Copropriété de ${plural(totalLots, "lot", "lots")}, dont ${plural(residentialLots, "lot d'habitation", "lots d’habitation")}`
-          : `Copropriété de ${plural(lots as number, "lot", "lots")}`;
-      legalLines.push(line);
-    }
-    if (typeof annualCharges === "number" && annualCharges > 0) {
-      legalLines.push(`Charges courantes : ${formatEuros(annualCharges)}/an (quote-part)`);
-    } else {
-      errors.push("Copropriété : charges courantes annuelles absentes dans SweepBright.");
-    }
-    const regulations = asRecord(legal?.regulations);
-    const litigation = regulations && "ongoing_litigation" in regulations ? regulations.ongoing_litigation : undefined;
-    if (litigation === true) {
-      legalLines.push("Procédure en cours (art. L721-1 CCH)");
-    } else if (litigation === false) {
-      legalLines.push("Aucune procédure en cours (art. L721-1 CCH)");
-    } else {
-      errors.push("Copropriété : « procédure en cours » non renseignée dans SweepBright (case à cocher oui/non).");
-    }
+  if (transaction === "sale") {
+    const condo = buildCondoMentions(property);
+    legalLines.push(...condo.lines);
+    errors.push(...condo.errors);
   }
 
   // --- Points forts -----------------------------------------------------------
@@ -412,52 +281,9 @@ export const buildVitrinePosterContent = (input: {
   }
 
   // --- DPE ----------------------------------------------------------------------
-  const energySnapshot = buildPropertyEnergySnapshot(property);
-  const dpeStatus = resolveDpeStatus(energySnapshot.dpeLabel, energySnapshot.gesLabel);
-  const energyRaw = asRecord(legal?.energy);
-  const costMin = asNumber(readPath(energyRaw, ["estimated_energy_costs", "minimum", "amount"]));
-  const costMax = asNumber(readPath(energyRaw, ["estimated_energy_costs", "maximum", "amount"]));
-  const costYear = asNumber(readPath(energyRaw, ["estimated_energy_costs", "year"]));
-
-  let energy: VitrineEnergyBlock = { kind: "text" };
-  let dpeParagraph = "";
-  if (dpeStatus.kind === "scales") {
-    energy = {
-      kind: "scales",
-      energyClass: dpeStatus.energyClass,
-      energyValue: energySnapshot.dpeValue,
-      climateClass: dpeStatus.climateClass,
-      climateValue: energySnapshot.gesValue,
-    };
-    const excessive = dpeStatus.energyClass === "F" || dpeStatus.energyClass === "G";
-    let costSentence: string | null = null;
-    if (typeof costMin === "number" && typeof costMax === "number") {
-      costSentence = `Montant estimé des dépenses annuelles d’énergie pour un usage standard : entre ${formatEuros(costMin)} et ${formatEuros(costMax)} par an.`;
-      if (typeof costYear === "number") {
-        costSentence += ` Prix moyens des énergies indexés au 1er janvier ${costYear} (abonnements compris).`;
-      } else {
-        warnings.push("DPE : année de référence des prix de l'énergie absente dans SweepBright.");
-      }
-    } else {
-      errors.push("DPE : fourchette des dépenses annuelles d’énergie absente dans SweepBright.");
-    }
-    dpeParagraph = sentence([
-      dpeClassesSentence(dpeStatus.energyClass, dpeStatus.climateClass),
-      excessive ? dpeExcessiveSentence(dpeStatus.energyClass) : null,
-      costSentence,
-      GEORISQUES_SENTENCE,
-    ]);
-    if (energySnapshot.dpeValue === null || energySnapshot.gesValue === null) {
-      warnings.push("DPE : consommation (kWh/m²/an) ou émissions (kg CO₂/m²/an) absentes : la valeur n'est pas affichée à côté de la flèche.");
-    }
-  } else if (dpeStatus.kind === "blank") {
-    dpeParagraph = sentence([DPE_BLANK_SENTENCE, GEORISQUES_SENTENCE]);
-  } else if (dpeStatus.kind === "exempt") {
-    dpeParagraph = sentence([DPE_EXEMPT_SENTENCE, GEORISQUES_SENTENCE]);
-  } else {
-    errors.push("DPE : classe énergie ou classe climat absente dans SweepBright.");
-    dpeParagraph = GEORISQUES_SENTENCE;
-  }
+  const energySection = buildEnergySection(property);
+  errors.push(...energySection.errors);
+  warnings.push(...energySection.warnings);
 
   // --- QR -----------------------------------------------------------------------
   const siteUrl = input.siteUrl.trim().replace(/\/$/, "");
@@ -480,8 +306,8 @@ export const buildVitrinePosterContent = (input: {
       highlights,
       characteristicsLine,
       reference,
-      energy,
-      dpeParagraph,
+      energy: energySection.energy,
+      dpeParagraph: energySection.paragraph,
       qrUrl,
       footer: VITRINE_FOOTER,
     },

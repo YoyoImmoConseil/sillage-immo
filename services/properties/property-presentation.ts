@@ -1,3 +1,4 @@
+import { inferFeeChargeBearer } from "@/lib/properties/sale-fees";
 import type { Database } from "@/types/db/supabase";
 import { inferListingTransactionKind } from "@/lib/properties/listing-price";
 import { positiveCents, sumCents, toCents } from "@/lib/properties/money";
@@ -83,22 +84,6 @@ const countAmenitiesMatch = (root: Record<string, unknown> | null, tokens: strin
     const normalized = item.trim().toLowerCase();
     return tokens.some((token) => normalized.includes(token));
   });
-};
-
-const inferFeeChargeBearer = (rawPayload: Record<string, unknown> | null): PropertyFeeChargeBearer => {
-  const buyerFixedFee = asNumber(rawPayload?.buyer_fixed_fee);
-  const buyerPercentage = asNumber(rawPayload?.buyer_percentage);
-  if ((buyerFixedFee ?? 0) > 0 || (buyerPercentage ?? 0) > 0) {
-    return "buyer";
-  }
-
-  const vendorFixedFee = asNumber(rawPayload?.vendor_fixed_fee);
-  const vendorPercentage = asNumber(rawPayload?.vendor_percentage);
-  if ((vendorFixedFee ?? 0) > 0 || (vendorPercentage ?? 0) > 0) {
-    return "vendor";
-  }
-
-  return null;
 };
 
 const computeFeeAmountCents = (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildVitrinePosterContent, formatArea, formatEuros, formatLegalEuros } from "@/lib/vitrine/poster-content";
-import { resolveDpeStatus } from "@/lib/vitrine/dpe";
+import { formatArea, formatEuros, formatLegalEuros } from "@/lib/print/format";
+import { buildVitrinePosterContent } from "@/lib/vitrine/poster-content";
+import { resolveDpeStatus } from "@/lib/print/dpe";
 import { deriveVitrineQuartierFromTitle } from "@/lib/properties/vitrine-editorial";
 import type { Database } from "@/types/db/supabase";
 
@@ -164,13 +165,12 @@ describe("buildVitrinePosterContent — Église Russe (V2)", () => {
     expect(missing.content.reference).toBeNull();
   });
 
-  it("honoraires acquéreur : pourcentage TTC et prix hors honoraires", () => {
+  it("honoraires à la charge de l'acquéreur : bloquant, le barème ne les prévoit pas", () => {
     const { content, errors } = build({
       raw_payload: { ...egliseRusseRaw, vendor_percentage: null, buyer_percentage: 5 },
     });
-    expect(errors).toEqual([]);
-    expect(content.legalLines[0]).toBe(`Honoraires à la charge de l’acquéreur : 5${NBSP}% TTC`);
-    expect(content.legalLines[1]).toBe(`Prix hors honoraires : 185${NBSP}250${NBSP}€`);
+    expect(errors).toEqual(["Mandat charge acquéreur non prévu par le barème : contacter Yoann"]);
+    expect(content.legalLines.join(" ")).not.toMatch(/acquéreur|hors honoraires/);
   });
 
   it("bloque quand ni vendeur ni acquéreur ne portent les honoraires", () => {

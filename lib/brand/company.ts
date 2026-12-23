@@ -61,20 +61,22 @@ export const SILLAGE_LEGAL = {
   host: "Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, États-Unis — vercel.com",
 } as const;
 
-/** Barème d'honoraires (arrêté du 10 janvier 2017) — affiché sur /honoraires. Communiqué par Yoann le 05/09/2026. */
+/** Barème d'honoraires (arrêté du 10 janvier 2017) — affiché sur /honoraires. Vente : texte communiqué par Yoann le 23/12/2026. */
 export const SILLAGE_FEES = {
   saleTiers: [
-    { range: "Jusqu'à 50 000 €", fee: "5 000 € TTC (forfait)" },
-    { range: "De 50 001 € à 100 000 €", fee: "8 % TTC" },
-    { range: "De 100 001 € à 200 000 €", fee: "7 % TTC" },
-    { range: "De 200 001 € à 500 000 €", fee: "6 % TTC" },
-    { range: "Au-delà de 500 000 €", fee: "5 % TTC" },
+    { range: "Jusqu'à 50 000 €", fee: "5 000 € (forfait)" },
+    { range: "De 50 001 € à 100 000 €", fee: "8 %" },
+    { range: "De 100 001 € à 200 000 €", fee: "7 %" },
+    { range: "De 200 001 € à 500 000 €", fee: "6 %" },
+    { range: "Au-delà de 500 000 €", fee: "5 %" },
   ],
   saleNote:
-    "Honoraires TTC, à la charge du vendeur sauf mention contraire sur l'annonce. Pourcentage appliqué au prix de vente hors honoraires ; le taux de la tranche s'applique à la totalité du prix.",
+    "Honoraires à la charge du vendeur, calculés sur le prix de vente honoraires inclus. Le taux de la tranche s'applique à la totalité du prix.",
+  saleExample:
+    "Exemple : pour un bien vendu 210 000 €, les honoraires sont de 6 %, soit 12 600 € TTC, et le vendeur perçoit 197 400 €.",
   rentalTenant:
     "Honoraires à la charge du locataire (visite, constitution du dossier, rédaction du bail) : 10 € TTC / m² de surface habitable (zone tendue, plafond légal), auxquels s'ajoutent 3 € TTC / m² pour l'état des lieux d'entrée.",
   rentalLandlord:
     "Honoraires à la charge du bailleur : mise en location sur devis avant toute signature de mandat ; gestion locative 7,5 % HT du loyer encaissé (charges comprises) ; garantie loyers impayés en option, 2,8 % du loyer.",
-  updatedAt: "5 septembre 2026",
+  updatedAt: "23 décembre 2026",
 } as const;

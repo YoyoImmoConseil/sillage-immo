@@ -23,12 +23,13 @@ export default function HonorairesPage() {
       intro="Barème applicable à compter de la date indiquée, affiché conformément à l’arrêté du 10 janvier 2017 relatif à l’information des consommateurs par les professionnels intervenant dans une transaction immobilière."
       updatedAt={SILLAGE_FEES.updatedAt}
     >
-      <LegalSection title="Transaction — vente">
+      <LegalSection title="Honoraires de transaction – vente">
+        <p>{SILLAGE_FEES.saleNote}</p>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[rgba(20,20,70,0.2)] text-xs uppercase tracking-[0.12em] text-navy/60">
-                <th className="py-2 pr-4 font-semibold">Prix de vente</th>
+                <th className="py-2 pr-4 font-semibold">Prix de vente honoraires inclus</th>
                 <th className="py-2 font-semibold">Honoraires TTC</th>
               </tr>
             </thead>
@@ -42,7 +43,7 @@ export default function HonorairesPage() {
             </tbody>
           </table>
         </div>
-        <p className="text-sm text-navy/75">{SILLAGE_FEES.saleNote}</p>
+        <p className="text-sm text-navy/75">{SILLAGE_FEES.saleExample}</p>
       </LegalSection>
 
       <LegalSection title="Location">

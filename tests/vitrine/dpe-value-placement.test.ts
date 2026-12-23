@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DPE_BAR_WIDTHS, DPE_CLASSES, resolveDpeValuePlacement, type DpeClass } from "@/lib/vitrine/dpe";
+import { DPE_BAR_WIDTHS, DPE_CLASSES, resolveDpeValuePlacement, type DpeClass } from "@/lib/print/dpe";
 import { DPE_COLUMN_RIGHT, DPE_SCALE } from "@/lib/vitrine/poster-layout";
 
 // Largeurs mesurées avec Montserrat Bold (fontkit) à 13,5 pt : « 157 kWh/m²/an »

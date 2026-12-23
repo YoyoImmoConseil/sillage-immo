@@ -1,4 +1,4 @@
-import { COLORS } from "./poster-layout";
+import { COLORS } from "@/lib/print/brand";
 
 /**
  * Fiche vitrine — modèle d'affiche selon le statut du bien sur le site

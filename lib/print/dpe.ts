@@ -1,6 +1,6 @@
 /**
- * Fiche vitrine — échelles DPE (énergie et climat) telles que dessinées sur
- * la V2 : couleurs, largeurs croissantes des flèches, texte réglementaire.
+ * Échelles DPE (énergie et climat) des supports imprimés : couleurs, texte
+ * réglementaire, et largeurs des flèches de la fiche vitrine (V2).
  */
 
 export const DPE_CLASSES = ["A", "B", "C", "D", "E", "F", "G"] as const;
