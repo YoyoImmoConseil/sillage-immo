@@ -6,6 +6,7 @@ import { localizePath } from "@/lib/i18n/routing";
 import { listPropertyTypesForBusinessType } from "@/services/properties/property-listing.service";
 import { mergeWithCanonicalPropertyTypes } from "@/lib/properties/canonical-types";
 import type { PropertyBusinessType } from "@/types/domain/properties";
+import { ADVISOR_PARAM, readAdvisorSlug } from "@/lib/fiche-commerciale/advisor";
 import { BuyerSignupForm } from "./_components/buyer-signup-form";
 import { newSearchPageCopy } from "./_components/new-search-page-copy";
 
@@ -50,6 +51,7 @@ type BuyerSignupSearchParams = {
   maxFloor?: string;
   terrace?: string;
   elevator?: string;
+  [ADVISOR_PARAM]?: string | string[];
 };
 
 type NouvelleRecherchePageProps = {
@@ -210,6 +212,7 @@ export default async function NouvelleRecherchePage({ searchParams }: NouvelleRe
           </p>
 
           <BuyerSignupForm
+            advisorSlug={readAdvisorSlug(resolvedParams[ADVISOR_PARAM])}
             locale={locale}
             initialBusinessType={businessType}
             saleTypes={saleTypes}
