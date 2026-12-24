@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { buildPropertyPrompt } from "@/lib/ai/property-prompt";
 import { callOpenAiChat, UTILITY_CHAT_MODEL } from "@/lib/ai/openai";
 import {
   VITRINE_HIGHLIGHT_MAX_LENGTH,
@@ -148,59 +149,6 @@ export const saveVitrineEditorial = async (input: {
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
-const readPath = (root: unknown, path: string[]): unknown => {
-  let current: unknown = root;
-  for (const key of path) {
-    const record = asRecord(current);
-    if (!record) return undefined;
-    current = record[key];
-  }
-  return current;
-};
-
-const truthyAmenities = (raw: Record<string, unknown>) => {
-  const amenities = raw.amenities;
-  if (Array.isArray(amenities)) {
-    return amenities.filter((item): item is string => typeof item === "string");
-  }
-  const record = asRecord(amenities);
-  if (!record) return [];
-  return Object.entries(record)
-    .filter(([, value]) => value === true)
-    .map(([key]) => key);
-};
-
-/** Caractéristiques factuelles du bien pour les suggestions (sans propriétaire ni adresse). */
-export const describePropertyForLlm = (property: PropertyRow) => {
-  const raw = asRecord(property.raw_payload) ?? {};
-  const legal = asRecord(property.legal) ?? {};
-  const facts: string[] = [];
-  const push = (label: string, value: unknown) => {
-    if (value === null || value === undefined || value === "" || value === false) return;
-    facts.push(`${label} : ${typeof value === "boolean" ? "oui" : String(value)}`);
-  };
-
-  push("Type", property.property_type);
-  push("Ville", property.city);
-  push("Surface habitable (m²)", property.living_area);
-  push("Surface Carrez (m²)", readPath(raw, ["sizes", "loi_carrez_area", "size"]));
-  push("Pièces", property.rooms);
-  push("Chambres", property.bedrooms);
-  push("Salles de bain", property.bathrooms);
-  push("Étage", property.floor);
-  push("Terrasse", property.has_terrace);
-  push("Ascenseur", property.has_elevator);
-  push("État général", property.general_condition);
-  push("Équipements", truthyAmenities(raw).join(", "));
-  push("Climatisation", readPath(raw, ["features", "heating_cooling", "air_conditioning"]));
-  push("Orientation", readPath(raw, ["orientation"]));
-  push("Année de construction", readPath(raw, ["building", "construction", "year"]));
-  push("DPE", readPath(legal, ["energy", "dpe"]) ?? readPath(legal, ["energy", "epc_value"]));
-  push("Vue", readPath(raw, ["view"]));
-
-  return facts;
-};
-
 export type VitrineSuggestion = {
   highlights: string[];
   model: string;
@@ -222,9 +170,6 @@ export const suggestVitrineHighlights = async (propertyId: string): Promise<Vitr
   if (!data) throw new Error("Bien introuvable.");
   const property = data as PropertyRow;
 
-  const facts = describePropertyForLlm(property);
-  const description = (property.description ?? "").replace(/\s+/g, " ").trim().slice(0, 4000);
-
   const result = await callOpenAiChat({
     model: UTILITY_CHAT_MODEL,
     temperature: 0.4,
@@ -244,10 +189,7 @@ export const suggestVitrineHighlights = async (propertyId: string): Promise<Vitr
       },
       {
         role: "user",
-        content:
-          `Titre : ${property.title ?? "—"}\n` +
-          `Caractéristiques :\n- ${facts.join("\n- ") || "aucune"}\n\n` +
-          `Description :\n${description || "aucune"}`,
+        content: buildPropertyPrompt(property),
       },
     ],
     toolName: "properties.vitrine_highlights_suggest",

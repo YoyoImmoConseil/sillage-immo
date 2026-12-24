@@ -1,5 +1,6 @@
 import "server-only";
 import { UTILITY_CHAT_MODEL, callOpenAiChat } from "@/lib/ai/openai";
+import { buildPropertyPrompt } from "@/lib/ai/property-prompt";
 import {
   COMMERCIAL_ADVICE_MAX_LENGTH,
   fitSuggestedAdvice,
@@ -7,7 +8,6 @@ import {
   validateCommercialAdvice,
 } from "@/lib/fiche-commerciale/advice";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { describePropertyForLlm } from "@/services/properties/vitrine.service";
 import type { Database } from "@/types/db/supabase";
 
 type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
@@ -68,7 +68,6 @@ export const suggestCommercialAdvice = async (propertyId: string): Promise<strin
   if (error) throw new Error(error.message);
   if (!data) throw new Error("Bien introuvable.");
   const property = data as PropertyRow;
-  const description = (property.description ?? "").replace(/\s+/g, " ").trim().slice(0, 4000);
 
   const result = await callOpenAiChat({
     model: UTILITY_CHAT_MODEL,
@@ -90,11 +89,7 @@ export const suggestCommercialAdvice = async (propertyId: string): Promise<strin
       },
       {
         role: "user",
-        content:
-          `Titre : ${property.title ?? "—"}\n` +
-          `Quartier : ${property.vitrine_quartier ?? "non précisé"}\n` +
-          `Caractéristiques :\n- ${describePropertyForLlm(property).join("\n- ") || "aucune"}\n\n` +
-          `Description :\n${description || "aucune"}`,
+        content: buildPropertyPrompt(property, { quartier: property.vitrine_quartier }),
       },
     ],
     toolName: "properties.commercial_advice_suggest",
