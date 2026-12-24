@@ -2,6 +2,7 @@ import "server-only";
 import { Readable } from "node:stream";
 import { Client } from "basic-ftp";
 import { serverEnv } from "@/lib/env/server";
+import { bieniciDepositRefusal } from "@/services/portals/bienici/guards";
 
 /** Nom du zip sur le FTP (nommage libre d'après la spécification). */
 export const BIENICI_ZIP_NAME = "sillage.zip";
@@ -18,6 +19,8 @@ export const isBieniciFtpConfigured = () =>
  * envoyé.
  */
 export const uploadBieniciZip = async (zip: Buffer) => {
+  const refusal = bieniciDepositRefusal();
+  if (refusal) throw new Error(refusal);
   const client = new Client(30_000);
   try {
     await client.access({

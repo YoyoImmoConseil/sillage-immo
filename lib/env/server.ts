@@ -50,6 +50,10 @@ export const serverEnv = {
   BIENICI_FTP_HOST: process.env.BIENICI_FTP_HOST ?? "ftp.bienici.com",
   BIENICI_FTP_USER: process.env.BIENICI_FTP_USER ?? "",
   BIENICI_FTP_PASSWORD: process.env.BIENICI_FTP_PASSWORD ?? "",
+  /** Annonces de recette (identifiants property_listings, 5 au plus, séparés par des virgules). */
+  BIENICI_RECETTE_LISTING_IDS: process.env.BIENICI_RECETTE_LISTING_IDS ?? "",
+  /** "true" seulement après confirmation écrite de Bien'ici que le compte est isolé de la production. */
+  BIENICI_ACCOUNT_CONFIRMED: process.env.BIENICI_ACCOUNT_CONFIRMED ?? "",
   /** URL du barème d'honoraires de l'agence (champ Poliris 307). */
   AGENCY_FEE_SCALE_URL: process.env.AGENCY_FEE_SCALE_URL ?? "",
   // 32+ random chars used by lib/ai/anonymous-session to sign the
