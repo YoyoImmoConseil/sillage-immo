@@ -15,6 +15,7 @@ import { PropertyCommercialPanel } from "./property-commercial-panel";
 import { PropertyVitrinePanel } from "./property-vitrine-panel";
 import { deriveVitrineQuartierFromTitle } from "@/lib/properties/vitrine-editorial";
 import { listVitrineMediaOptions } from "@/services/properties/vitrine.service";
+import { listCommercialSheets } from "@/services/fiche-commerciale/sheet-generation.service";
 import { listVitrinePosters } from "@/services/vitrine/poster-generation.service";
 import { resolveVitrinePosterModel } from "@/lib/vitrine/poster-status";
 import { inferListingTransactionKind } from "@/lib/properties/listing-price";
@@ -34,10 +35,11 @@ export default async function AdminPropertyDetailPage({ params }: AdminPropertyD
   const detail = await getAdminPropertyDetail(id);
   if (!detail) notFound();
 
-  const [matches, vitrineMedia, vitrineHistory] = await Promise.all([
+  const [matches, vitrineMedia, vitrineHistory, commercialSheets] = await Promise.all([
     listMatchesForProperty(id),
     listVitrineMediaOptions(id),
     listVitrinePosters(id).catch(() => []),
+    listCommercialSheets(id).catch(() => []),
   ]);
 
   const { data: projectProps } = await supabaseAdmin
@@ -207,6 +209,7 @@ export default async function AdminPropertyDetailPage({ params }: AdminPropertyD
           initialAdvice={detail.property.commercial_advice ?? null}
           initialUpdatedAt={detail.property.commercial_advice_updated_at ?? null}
           initialUpdatedBy={detail.property.commercial_advice_updated_by ?? null}
+          initialHistory={commercialSheets}
         />
 
         {hasLocationMap ? (

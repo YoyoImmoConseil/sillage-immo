@@ -24,6 +24,8 @@ export type CommercialSheetResult = {
   fileName: string;
   errors: string[];
   warnings: string[];
+  /** Statut SweepBright lu au moment du rendu. */
+  availabilityStatus: string | null;
 };
 
 /** 2,2 px par point (≈ 160 dpi), en dessous l'impression manque de netteté. */
@@ -104,7 +106,7 @@ export const buildCommercialSheet = async (input: {
   }
 
   const fileName = `fiche-commerciale-${slugifyFileName(`${property.city ?? ""} ${property.vitrine_quartier ?? ""} ${content.title}`).slice(0, 80) || property.id}.pdf`;
-  if (errors.length > 0 && !input.force) return { content, layout, pdf: null, fileName, errors, warnings };
+  if (errors.length > 0 && !input.force) return { content, layout, pdf: null, fileName, errors, warnings, availabilityStatus: property.availability_status };
 
   const prepare = async (url: string | null, label: string, slot: { w: number; h: number }): Promise<PrintImage | null> => {
     if (!url) return null;
@@ -121,7 +123,7 @@ export const buildCommercialSheet = async (input: {
       prepare(printMediaUrl(row), `Photo ${index + 2}`, { w: slots[index].width, h: slots[index].height })
     ),
   ]);
-  if (input.render === false) return { content, layout, pdf: null, fileName, errors, warnings };
+  if (input.render === false) return { content, layout, pdf: null, fileName, errors, warnings, availabilityStatus: property.availability_status };
 
   const gallery = galleryImages.flatMap((image, index): GalleryPhoto[] => (image ? [{ image, ...slots[index] }] : []));
   const element = createElement(CommercialSheetDocument, {
@@ -134,5 +136,5 @@ export const buildCommercialSheet = async (input: {
     draftWatermark: errors.length > 0 ? "APERÇU · DONNÉES INCOMPLÈTES" : null,
   }) as unknown as ReactElement<DocumentProps>;
   const pdf = await renderToBuffer(element);
-  return { content, layout, pdf: Buffer.from(pdf), fileName, errors, warnings };
+  return { content, layout, pdf: Buffer.from(pdf), fileName, errors, warnings, availabilityStatus: property.availability_status };
 };
