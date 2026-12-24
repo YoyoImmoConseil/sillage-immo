@@ -1,22 +1,15 @@
 import "server-only";
 import { renderToBuffer, type DocumentProps } from "@react-pdf/renderer";
 import { createElement, type ReactElement } from "react";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { SITE_URL } from "@/lib/seo/site";
 import { buildVitrinePosterContent, type VitrinePosterContent } from "@/lib/vitrine/poster-content";
 import { buildQrModules } from "@/lib/print/qr";
-import type { Database } from "@/types/db/supabase";
 import { CARD_PHOTO, MAIN_PHOTO } from "@/lib/vitrine/poster-layout";
 import { loadPrintLogo, preparePrintPhoto } from "@/services/print/images.service";
 import type { PrintImage } from "@/services/print/pdf-primitives";
+import { loadPrintProperty, printMediaUrl, type PrintMediaRow } from "@/services/print/property-bundle";
+import { slugifyFileName } from "@/lib/print/format";
 import { VitrinePosterDocument } from "./poster-document";
-
-type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
-type ListingRow = Database["public"]["Tables"]["property_listings"]["Row"];
-type MediaRow = Pick<
-  Database["public"]["Tables"]["property_media"]["Row"],
-  "remote_media_id" | "kind" | "ordinal" | "cached_url" | "remote_url"
->;
 
 export type VitrinePosterDiagnostics = {
   errors: string[];
@@ -34,36 +27,6 @@ export type VitrinePosterResult = VitrinePosterDiagnostics & {
 /** Plafond de largeur des photos (décision validée) et seuil d'alerte. */
 const PHOTO_LIMITS = { maxWidthPx: 3500, warnBelowPx: 1600, printLabel: "A3" } as const;
 
-const slugify = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .toLowerCase();
-
-const loadPropertyBundle = async (propertyId: string) => {
-  const [{ data: property, error: propertyError }, { data: listing, error: listingError }, { data: media, error: mediaError }] =
-    await Promise.all([
-      supabaseAdmin.from("properties").select("*").eq("id", propertyId).maybeSingle(),
-      supabaseAdmin.from("property_listings").select("*").eq("property_id", propertyId).maybeSingle(),
-      supabaseAdmin
-        .from("property_media")
-        .select("remote_media_id, kind, ordinal, cached_url, remote_url")
-        .eq("property_id", propertyId)
-        .eq("kind", "image")
-        .order("ordinal", { ascending: true }),
-    ]);
-  if (propertyError) throw new Error(propertyError.message);
-  if (listingError) throw new Error(listingError.message);
-  if (mediaError) throw new Error(mediaError.message);
-  return {
-    property: (property as PropertyRow | null) ?? null,
-    listing: (listing as ListingRow | null) ?? null,
-    media: ((media ?? []) as MediaRow[]).filter((row) => row.cached_url || row.remote_url),
-  };
-};
-
 /**
  * Assemble les données, prépare les photos, rend le PDF A3.
  *
@@ -80,7 +43,7 @@ export const buildVitrinePoster = async (input: {
    */
   simulateStatus?: string | null;
 }): Promise<VitrinePosterResult> => {
-  const bundle = await loadPropertyBundle(input.propertyId);
+  const bundle = await loadPrintProperty(input.propertyId);
   if (!bundle.property) {
     throw new Error("Bien introuvable.");
   }
@@ -113,7 +76,7 @@ export const buildVitrinePoster = async (input: {
     warnings.push("Une seule photo : l'encart photo de la carte reprend la photo principale.");
   }
 
-  const fileName = `fiche-vitrine-${slugify(built.content.locationLine) || property.id}.pdf`;
+  const fileName = `fiche-vitrine-${slugifyFileName(built.content.locationLine) || property.id}.pdf`;
 
   if (errors.length > 0 && !input.force) {
     return { content: built.content, pdf: null, fileName, errors, warnings, availabilityStatus: property.availability_status };
@@ -121,7 +84,7 @@ export const buildVitrinePoster = async (input: {
 
   // Photos choisies dans l'admin (par identifiant SweepBright, stable entre
   // deux synchronisations) ; sinon 1re et 2e photo du carrousel.
-  const pickMedia = (ref: string | null, fallback: MediaRow | null, label: string) => {
+  const pickMedia = (ref: string | null, fallback: PrintMediaRow | null, label: string) => {
     if (!ref) return fallback;
     const chosen = media.find((row) => row.remote_media_id === ref) ?? null;
     if (!chosen) {
@@ -132,12 +95,11 @@ export const buildVitrinePoster = async (input: {
   };
   const mainMedia = pickMedia(property.vitrine_main_media_ref, media[0] ?? null, "Grande photo");
   const cardMedia = pickMedia(property.vitrine_card_media_ref, media[1] ?? media[0] ?? null, "Photo de la carte");
-  const photoUrl = (row: MediaRow | null) => row?.cached_url ?? row?.remote_url ?? null;
 
   let mainPhoto: PrintImage | null = null;
   let cardPhoto: PrintImage | null = null;
-  const mainUrl = photoUrl(mainMedia);
-  const cardUrl = photoUrl(cardMedia);
+  const mainUrl = printMediaUrl(mainMedia);
+  const cardUrl = printMediaUrl(cardMedia);
   if (mainUrl) {
     const prepared = await preparePrintPhoto({ url: mainUrl, label: "Photo principale", slot: MAIN_PHOTO, ...PHOTO_LIMITS });
     mainPhoto = prepared.image;
