@@ -1,26 +1,22 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendVitrinePosterEmail } from "@/lib/email/vitrine-poster";
 import type { VitrinePosterContent } from "@/lib/vitrine/poster-content";
 import { isVitrinePosterModel, VITRINE_POSTER_MODEL_LABELS, type VitrinePosterModel } from "@/lib/vitrine/poster-status";
 import type { Database } from "@/types/db/supabase";
+import {
+  PRINT_ADMIN_LINK_TTL_SECONDS,
+  PRINT_EMAIL_LINK_TTL_SECONDS,
+  createPrintDownloadUrl,
+  emailPrintPdf,
+  storePrintPdf,
+  type PrintEmailOutcome,
+  type PrintRequester,
+} from "@/services/print/archive.service";
 import { buildVitrinePoster } from "./poster.service";
 
 export const VITRINE_POSTERS_BUCKET = "vitrine-posters";
-/** Lien de téléchargement du mail : 7 jours (décision validée). */
-export const VITRINE_EMAIL_LINK_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Liens affichés dans l'admin : régénérés à chaque chargement, 1 heure. */
-export const VITRINE_ADMIN_LINK_TTL_SECONDS = 60 * 60;
-/** Au-delà, le PDF n'est pas joint au mail (le lien reste). */
-export const VITRINE_ATTACHMENT_MAX_BYTES = 15 * 1024 * 1024;
-
 type PosterRow = Database["public"]["Tables"]["vitrine_posters"]["Row"];
-
-export type VitrineGenerationRequester = {
-  email: string;
-  firstName: string | null;
-};
 
 export type VitrineGenerationResult =
   | {
@@ -36,18 +32,8 @@ export type VitrineGenerationResult =
       downloadUrl: string;
       expiresAt: string;
       warnings: string[];
-      email: { sent: true; to: string; attached: boolean } | { sent: false; to: string; reason: string };
+      email: PrintEmailOutcome;
     };
-
-const createDownloadUrl = async (storagePath: string, ttlSeconds: number, fileName: string) => {
-  const { data, error } = await supabaseAdmin.storage
-    .from(VITRINE_POSTERS_BUCKET)
-    .createSignedUrl(storagePath, ttlSeconds, { download: fileName });
-  if (error || !data?.signedUrl) {
-    throw new Error(error?.message ?? "Lien de téléchargement impossible à créer.");
-  }
-  return data.signedUrl;
-};
 
 /**
  * « Imprimer la fiche vitrine » : contrôles, rendu, dépôt dans le bucket,
@@ -59,7 +45,7 @@ const createDownloadUrl = async (storagePath: string, ttlSeconds: number, fileNa
  */
 export const generateVitrinePoster = async (input: {
   propertyId: string;
-  requester: VitrineGenerationRequester;
+  requester: PrintRequester;
   sendEmail?: boolean;
 }): Promise<VitrineGenerationResult> => {
   const built = await buildVitrinePoster({ propertyId: input.propertyId, force: false });
@@ -68,15 +54,7 @@ export const generateVitrinePoster = async (input: {
   }
 
   const now = new Date();
-  const stamp = now.toISOString().replace(/[:.]/g, "-");
-  const storagePath = `properties/${input.propertyId}/${stamp}-${randomUUID().slice(0, 8)}.pdf`;
-
-  const upload = await supabaseAdmin.storage
-    .from(VITRINE_POSTERS_BUCKET)
-    .upload(storagePath, built.pdf, { contentType: "application/pdf", cacheControl: "3600", upsert: false });
-  if (upload.error) {
-    throw new Error(`Dépôt du PDF impossible : ${upload.error.message}`);
-  }
+  const storagePath = await storePrintPdf({ bucket: VITRINE_POSTERS_BUCKET, propertyId: input.propertyId, pdf: built.pdf, now });
 
   const { data: inserted, error: insertError } = await supabaseAdmin
     .from("vitrine_posters")
@@ -99,39 +77,22 @@ export const generateVitrinePoster = async (input: {
   }
   const posterId = (inserted as { id: string }).id;
 
-  const downloadUrl = await createDownloadUrl(storagePath, VITRINE_EMAIL_LINK_TTL_SECONDS, built.fileName);
-  const expiresAt = new Date(now.getTime() + VITRINE_EMAIL_LINK_TTL_SECONDS * 1000);
+  const downloadUrl = await createPrintDownloadUrl(VITRINE_POSTERS_BUCKET, storagePath, PRINT_EMAIL_LINK_TTL_SECONDS, built.fileName);
+  const expiresAt = new Date(now.getTime() + PRINT_EMAIL_LINK_TTL_SECONDS * 1000);
 
-  let email: Extract<VitrineGenerationResult, { ok: true }>["email"] = {
-    sent: false,
-    to: input.requester.email,
-    reason: "not_requested",
-  };
+  let email: PrintEmailOutcome = { sent: false, to: input.requester.email, reason: "not_requested" };
   if (input.sendEmail !== false) {
-    const attached = built.pdf.length <= VITRINE_ATTACHMENT_MAX_BYTES;
-    try {
-      const result = await sendVitrinePosterEmail({
-        to: input.requester.email,
-        firstName: input.requester.firstName,
-        propertyLabel: built.content.locationLine,
-        priceLine: built.content.priceLine,
-        downloadUrl,
-        expiresAt,
-        warnings: built.warnings,
-        attachment: attached
-          ? { filename: built.fileName, content: built.pdf, contentType: "application/pdf" }
-          : null,
-      });
-      email = result.sent
-        ? { sent: true, to: input.requester.email, attached }
-        : { sent: false, to: input.requester.email, reason: result.reason };
-    } catch (error) {
-      email = {
-        sent: false,
-        to: input.requester.email,
-        reason: error instanceof Error ? error.message : "email_failed",
-      };
-    }
+    email = await emailPrintPdf({
+      send: sendVitrinePosterEmail,
+      requester: input.requester,
+      pdf: built.pdf,
+      fileName: built.fileName,
+      propertyLabel: built.content.locationLine,
+      priceLine: built.content.priceLine,
+      downloadUrl,
+      expiresAt,
+      warnings: built.warnings,
+    });
     await supabaseAdmin
       .from("vitrine_posters")
       .update(email.sent ? { email_sent_to: email.to } : { email_error: email.reason })
@@ -180,7 +141,7 @@ export const listVitrinePosters = async (propertyId: string, limit = 5): Promise
     rows.map(async (row) => {
       let downloadUrl: string | null = null;
       try {
-        downloadUrl = await createDownloadUrl(row.storage_path, VITRINE_ADMIN_LINK_TTL_SECONDS, row.file_name);
+        downloadUrl = await createPrintDownloadUrl(VITRINE_POSTERS_BUCKET, row.storage_path, PRINT_ADMIN_LINK_TTL_SECONDS, row.file_name);
       } catch {
         downloadUrl = null;
       }

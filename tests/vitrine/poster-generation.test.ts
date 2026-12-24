@@ -58,7 +58,8 @@ vi.mock("@/lib/email/vitrine-poster", () => ({
   },
 }));
 
-import { generateVitrinePoster, VITRINE_EMAIL_LINK_TTL_SECONDS } from "@/services/vitrine/poster-generation.service";
+import { PRINT_EMAIL_LINK_TTL_SECONDS } from "@/services/print/archive.service";
+import { generateVitrinePoster } from "@/services/vitrine/poster-generation.service";
 
 const content = { locationLine: "NICE · ÉGLISE RUSSE", priceLine: "195 000 €" };
 const requester = { email: "yu@sillage-immo.com", firstName: "Yoann" };
@@ -109,7 +110,7 @@ describe("generateVitrinePoster", () => {
     });
     expect((state.inserts[0].content as Record<string, unknown>).priceLine).toBe("195 000 €");
 
-    expect(state.signed[0].ttl).toBe(VITRINE_EMAIL_LINK_TTL_SECONDS);
+    expect(state.signed[0].ttl).toBe(PRINT_EMAIL_LINK_TTL_SECONDS);
     expect(result.downloadUrl).toContain("signed.test");
 
     expect(state.emails).toHaveLength(1);
