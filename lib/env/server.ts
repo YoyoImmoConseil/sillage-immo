@@ -41,6 +41,19 @@ export const serverEnv = {
   SELOGER_CLIENT_SECRET: process.env.SELOGER_CLIENT_SECRET ?? "",
   /** Identifiant agence SeLoger (intermediary_id). */
   SELOGER_INTERMEDIARY_ID: process.env.SELOGER_INTERMEDIARY_ID ?? "RC-1932450",
+  // Flux Bien'ici (zip Poliris déposé sur leur FTP simple, ticket ## 566164 ##).
+  // MODE : "off" (défaut, aucun dépôt) ou "recette" (pré-production privée de
+  // Bien'ici). Le passage en production se fait chez Bien'ici sur notre GO,
+  // sur le même FTP : aucun mode « production » n'existe ici tant que
+  // SweepBright diffuse sur Bien'ici.
+  BIENICI_FEED_MODE: process.env.BIENICI_FEED_MODE ?? "off",
+  BIENICI_FTP_HOST: process.env.BIENICI_FTP_HOST ?? "ftp.bienici.com",
+  BIENICI_FTP_USER: process.env.BIENICI_FTP_USER ?? "",
+  BIENICI_FTP_PASSWORD: process.env.BIENICI_FTP_PASSWORD ?? "",
+  /** Annonces de recette (identifiants property_listings, 5 au plus, séparés par des virgules). */
+  BIENICI_RECETTE_LISTING_IDS: process.env.BIENICI_RECETTE_LISTING_IDS ?? "",
+  /** "true" seulement après confirmation écrite de Bien'ici que le compte est isolé de la production. */
+  BIENICI_ACCOUNT_CONFIRMED: process.env.BIENICI_ACCOUNT_CONFIRMED ?? "",
   /** URL du barème d'honoraires de l'agence (champ Poliris 307). */
   AGENCY_FEE_SCALE_URL: process.env.AGENCY_FEE_SCALE_URL ?? "",
   // 32+ random chars used by lib/ai/anonymous-session to sign the

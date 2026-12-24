@@ -35,6 +35,38 @@ export const loadPublishedListings = async (listingIds: string[]) => {
   return (data ?? []) as ListingRow[];
 };
 
+/**
+ * Lecture complète et paginée des annonces publiées, avec comptage exact :
+ * si le nombre de lignes lues ne correspond pas au comptage, on refuse
+ * (jamais de flux tronqué en silence, contrairement à loadPublishedListings).
+ */
+export const loadAllPublishedListings = async (options: { listingIds?: string[]; pageSize?: number } = {}) => {
+  const pageSize = options.pageSize ?? 100;
+  const rows: ListingRow[] = [];
+  let expected: number | null = null;
+  for (let page = 0; ; page += 1) {
+    let query = supabaseAdmin
+      .from("property_listings")
+      .select("*", { count: "exact" })
+      .eq("is_published", true)
+      .eq("publication_status", "active");
+    if (options.listingIds && options.listingIds.length > 0) query = query.in("id", options.listingIds);
+    const { data, error, count } = await query.order("id", { ascending: true }).range(page * pageSize, page * pageSize + pageSize - 1);
+    if (error) throw new Error(error.message);
+    if (typeof count !== "number") throw new Error("Comptage des annonces indisponible : lecture refusée.");
+    if (expected === null) expected = count;
+    else if (expected !== count) throw new Error("Les annonces ont changé pendant la lecture : recommencer.");
+    const batch = (data ?? []) as ListingRow[];
+    rows.push(...batch);
+    if (batch.length < pageSize || rows.length >= expected) break;
+  }
+  if (rows.length !== expected) {
+    throw new Error(`Lecture incomplète des annonces : ${rows.length} lues pour ${expected} attendues.`);
+  }
+  if (new Set(rows.map((row) => row.id)).size !== rows.length) throw new Error("Annonce lue deux fois : lecture refusée.");
+  return rows;
+};
+
 export const loadPropertiesAndMedia = async (propertyIds: string[]) => {
   if (propertyIds.length === 0) return { properties: new Map<string, PropertyRow>(), media: new Map<string, MediaRow[]>() };
   const [propertiesResult, mediaResult] = await Promise.all([
