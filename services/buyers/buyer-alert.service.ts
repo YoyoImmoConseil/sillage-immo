@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendBuyerAlertEmail, sendBuyerPriceDropEmail } from "@/lib/email/buyer-alert";
 import type { AppLocale } from "@/lib/i18n/config";
 import { localizePath } from "@/lib/i18n/routing";
+import { loadAlertableListings } from "./alertable-listings.service";
 import type { RecomputeNewMatch } from "./buyer-matching.service";
 import { ALERT_SCORE_THRESHOLD, isLeadEligibleForAlerts } from "@/lib/buyers/match-scoring";
 import type { Database } from "@/types/db/supabase";
@@ -84,6 +85,47 @@ const splitFirstName = (fullName: string | null) => {
 };
 
 /**
+ * Réserve la correspondance avant l'envoi : la mise à jour ne touche la ligne
+ * que si personne ne l'a déjà notifiée, donc deux traitements simultanés
+ * n'envoient qu'un mail. Le prix mémorisé sert de référence à « Nouveau prix ».
+ */
+const claimFirstAlert = async (matchId: string, priceAmount: number | null, nowIso: string) => {
+  const { data, error } = await supabaseAdmin
+    .from("buyer_property_matches")
+    .update({ notified_at: nowIso, notified_price_amount: priceAmount, updated_at: nowIso })
+    .eq("id", matchId)
+    .is("notified_at", null)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+};
+
+const releaseFirstAlerts = async (matchIds: string[]) => {
+  const { error } = await supabaseAdmin
+    .from("buyer_property_matches")
+    .update({ notified_at: null, notified_price_amount: null, updated_at: new Date().toISOString() })
+    .in("id", matchIds);
+  if (error) console.error("[buyer-alert] release failed", error.message);
+};
+
+/** Même réservation pour « Nouveau prix », sur le dernier prix notifié. */
+const movePriceNotified = async (
+  matchId: string,
+  from: number | null,
+  to: { notified_price_amount: number | null; price_notified_at: string | null }
+) => {
+  const update = supabaseAdmin
+    .from("buyer_property_matches")
+    .update({ ...to, updated_at: new Date().toISOString() })
+    .eq("id", matchId);
+  const { data, error } = await (
+    from === null ? update.is("notified_price_amount", null) : update.eq("notified_price_amount", from)
+  ).select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+};
+
+/**
  * Envoie l'alerte « nouveaux biens pour votre recherche » pour des
  * correspondances jamais notifiées dont le score atteint le seuil (les
  * `alertCandidates` d'un recalcul). Garde-fous : recherche active, adresse
@@ -139,19 +181,12 @@ export const processBuyerAlerts = async (
   );
 
   const listingIds = Array.from(new Set(eligible.map((match) => match.propertyListingId)));
-  const { data: listingsData, error: listingsError } = await supabaseAdmin
-    .from("property_listings")
-    .select("*")
-    .in("id", listingIds);
-  if (listingsError) throw new Error(listingsError.message);
-  const listingsById = new Map<string, PropertyListingRow>(
-    ((listingsData ?? []) as PropertyListingRow[]).map((row) => [row.id, row])
-  );
+  const listingsById = await loadAlertableListings(listingIds);
 
   // Photo principale : la copie Supabase de la première image du carrousel
   // (URL stable, un mail s'ouvre des jours plus tard) ; à défaut la couverture
   // de l'annonce.
-  const propertyIds = Array.from(new Set(((listingsData ?? []) as PropertyListingRow[]).map((row) => row.property_id)));
+  const propertyIds = Array.from(new Set(Array.from(listingsById.values(), (row) => row.property_id)));
   const coverByPropertyId = new Map<string, string>();
   if (propertyIds.length > 0) {
     const { data: mediaData, error: mediaError } = await supabaseAdmin
@@ -203,55 +238,43 @@ export const processBuyerAlerts = async (
 
     const locale = resolveLocale(null);
 
-    const alertMatches = matches
-      .map((match) => {
-        const listing = listingsById.get(match.propertyListingId);
-        if (!listing) return null;
-        return {
-          title: listing.title,
-          city: listing.city,
-          propertyType: listing.property_type,
-          priceAmount: listing.price_amount,
-          canonicalPath: listing.canonical_path,
-          coverImageUrl: coverByPropertyId.get(listing.property_id) ?? listing.cover_image_url ?? null,
-        };
-      })
-      .filter((value): value is NonNullable<typeof value> => Boolean(value));
-
-    if (alertMatches.length === 0) {
-      skippedCount += matches.length;
-      continue;
-    }
-
     try {
-      const result = await sendBuyerAlertEmail({
-        to: lead.email,
-        locale,
-        firstName: splitFirstName(lead.full_name),
-        matches: alertMatches,
-        searchLabel: buildSearchLabel(profile, project),
-        searchUrl: buildSearchUrl(clientProjectId, locale),
-        unsubscribeUrl: buildUnsubscribeUrl(clientProjectId, locale),
-      });
-
-      if ("sent" in result && result.sent) {
-        // Le prix mémorisé est celui de l'annonce au moment de l'envoi : une
-        // baisse ultérieure déclenchera le mail « Nouveau prix ».
-        for (const match of matches) {
-          const listing = listingsById.get(match.propertyListingId);
-          await supabaseAdmin
-            .from("buyer_property_matches")
-            .update({
-              notified_at: nowIso,
-              notified_price_amount: listing?.price_amount ?? null,
-              updated_at: nowIso,
-            })
-            .eq("id", match.matchId);
+      // Dernier contrôle avant envoi : un bien dépublié depuis la sélection sort du mail.
+      const currentListings = await loadAlertableListings(matches.map((match) => match.propertyListingId));
+      const claimed: Array<{ match: RecomputeNewMatch; listing: PropertyListingRow }> = [];
+      for (const match of matches) {
+        const listing = currentListings.get(match.propertyListingId);
+        if (listing && (await claimFirstAlert(match.matchId, listing.price_amount, nowIso))) {
+          claimed.push({ match, listing });
         }
-        notifiedCount += matches.length;
-      } else {
-        skippedCount += matches.length;
       }
+      skippedCount += matches.length - claimed.length;
+      if (claimed.length === 0) continue;
+
+      let sent = false;
+      try {
+        const result = await sendBuyerAlertEmail({
+          to: lead.email,
+          locale,
+          firstName: splitFirstName(lead.full_name),
+          matches: claimed.map(({ listing }) => ({
+            title: listing.title,
+            city: listing.city,
+            propertyType: listing.property_type,
+            priceAmount: listing.price_amount,
+            canonicalPath: listing.canonical_path,
+            coverImageUrl: coverByPropertyId.get(listing.property_id) ?? listing.cover_image_url ?? null,
+          })),
+          searchLabel: buildSearchLabel(profile, project),
+          searchUrl: buildSearchUrl(clientProjectId, locale),
+          unsubscribeUrl: buildUnsubscribeUrl(clientProjectId, locale),
+        });
+        sent = "sent" in result && result.sent;
+      } finally {
+        if (!sent) await releaseFirstAlerts(claimed.map(({ match }) => match.matchId));
+      }
+      if (sent) notifiedCount += claimed.length;
+      else skippedCount += claimed.length;
     } catch (error) {
       console.error("[buyer-alert] send failed", error);
       skippedCount += matches.length;
@@ -275,18 +298,12 @@ export const processPriceDropAlerts = async (input: {
 }): Promise<{ notifiedCount: number; skippedCount: number }> => {
   if (!(input.currentPrice < input.previousPrice)) return { notifiedCount: 0, skippedCount: 0 };
 
-  const { data: listingData, error: listingError } = await supabaseAdmin
-    .from("property_listings")
-    .select("*")
-    .eq("id", input.propertyListingId)
-    .maybeSingle();
-  if (listingError) throw new Error(listingError.message);
-  const listing = (listingData as PropertyListingRow | null) ?? null;
+  const listing = (await loadAlertableListings([input.propertyListingId])).get(input.propertyListingId) ?? null;
   if (!listing || typeof listing.price_amount !== "number") return { notifiedCount: 0, skippedCount: 0 };
 
   const { data: matchesData, error: matchesError } = await supabaseAdmin
     .from("buyer_property_matches")
-    .select("id, buyer_lead_id, buyer_search_profile_id, notified_at, notified_price_amount")
+    .select("id, buyer_lead_id, buyer_search_profile_id, notified_at, notified_price_amount, price_notified_at")
     .eq("property_listing_id", listing.id)
     .not("notified_at", "is", null);
   if (matchesError) throw new Error(matchesError.message);
@@ -360,32 +377,52 @@ export const processPriceDropAlerts = async (input: {
     const previousPriceAmount =
       typeof row.notified_price_amount === "number" ? row.notified_price_amount : input.previousPrice;
     try {
-      const result = await sendBuyerPriceDropEmail({
-        to: lead.email,
-        locale,
-        firstName: splitFirstName(lead.full_name),
-        match: {
-          title: listing.title,
-          city: listing.city,
-          propertyType: listing.property_type,
-          priceAmount: listing.price_amount,
-          canonicalPath: listing.canonical_path,
-          coverImageUrl,
-          previousPriceAmount,
-        },
-        searchLabel: buildSearchLabel(profile, project),
-        searchUrl: buildSearchUrl(clientProjectId, locale),
-        unsubscribeUrl: buildUnsubscribeUrl(clientProjectId, locale),
-      });
-      if ("sent" in result && result.sent) {
-        await supabaseAdmin
-          .from("buyer_property_matches")
-          .update({ notified_price_amount: listing.price_amount, price_notified_at: nowIso, updated_at: nowIso })
-          .eq("id", row.id);
-        notifiedCount += 1;
-      } else {
+      // Dernier contrôle avant envoi : annonce toujours éligible et prix toujours en baisse.
+      const current = (await loadAlertableListings([listing.id])).get(listing.id);
+      const currentPrice = current?.price_amount;
+      if (!current || typeof currentPrice !== "number" || currentPrice >= previousPriceAmount) {
         skippedCount += 1;
+        continue;
       }
+      const claimed = await movePriceNotified(row.id, row.notified_price_amount, {
+        notified_price_amount: currentPrice,
+        price_notified_at: nowIso,
+      });
+      if (!claimed) {
+        skippedCount += 1;
+        continue;
+      }
+
+      let sent = false;
+      try {
+        const result = await sendBuyerPriceDropEmail({
+          to: lead.email,
+          locale,
+          firstName: splitFirstName(lead.full_name),
+          match: {
+            title: current.title,
+            city: current.city,
+            propertyType: current.property_type,
+            priceAmount: currentPrice,
+            canonicalPath: current.canonical_path,
+            coverImageUrl,
+            previousPriceAmount,
+          },
+          searchLabel: buildSearchLabel(profile, project),
+          searchUrl: buildSearchUrl(clientProjectId, locale),
+          unsubscribeUrl: buildUnsubscribeUrl(clientProjectId, locale),
+        });
+        sent = "sent" in result && result.sent;
+      } finally {
+        if (!sent) {
+          await movePriceNotified(row.id, currentPrice, {
+            notified_price_amount: row.notified_price_amount,
+            price_notified_at: row.price_notified_at,
+          });
+        }
+      }
+      if (sent) notifiedCount += 1;
+      else skippedCount += 1;
     } catch (error) {
       console.error("[buyer-alert] price drop send failed", error);
       skippedCount += 1;
