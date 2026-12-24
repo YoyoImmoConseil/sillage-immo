@@ -10,6 +10,7 @@ import { isDetailPageServed } from "@/lib/properties/canonical-types";
 import { inferListingTransactionKind } from "@/lib/properties/listing-price";
 import { formatPhoneDisplay } from "@/lib/team/card";
 import { buildPropertyDerivedFields } from "@/services/properties/property-presentation";
+import { ADVISOR_PARAM } from "./advisor";
 import { buildSheetTitle, displayQuartier, shortSheetTitle } from "./title";
 
 type PropertyRow = Database["public"]["Tables"]["properties"]["Row"];
@@ -48,7 +49,6 @@ export type CommercialSheetContent = {
 };
 
 export const COMMERCIAL_SHEET_GALLERY_MIN_PHOTOS = 6;
-export const SHEET_ADVISOR_PARAM = "conseiller";
 const AGENCY_PHONE = formatPhoneDisplay(SILLAGE_PHONE_RAW);
 
 const SELLABLE_STATUSES = new Set(["available", "option", "agreement"]);
@@ -223,7 +223,7 @@ export const buildCommercialSheetContent = (input: {
   let qrUrl = "";
   if (listing?.canonical_path && online) {
     qrUrl = `${siteUrl}${listing.canonical_path}`;
-    if (contact.slug) qrUrl += `?${SHEET_ADVISOR_PARAM}=${encodeURIComponent(contact.slug)}`;
+    if (contact.slug) qrUrl += `?${ADVISOR_PARAM}=${encodeURIComponent(contact.slug)}`;
   } else if (!blockedStatus) {
     errors.push("La page publique de l'annonce est introuvable ou hors ligne (QR code).");
   }

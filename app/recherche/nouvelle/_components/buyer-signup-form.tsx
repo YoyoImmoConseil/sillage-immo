@@ -34,6 +34,8 @@ type BuyerSignupFormProps = {
   saleTypes: string[];
   rentalTypes: string[];
   initialFilters: InitialFilters;
+  /** Conseiller du QR d'une fiche commerciale, à qui attribuer la demande. */
+  advisorSlug: string | null;
 };
 
 export function BuyerSignupForm(props: BuyerSignupFormProps) {
@@ -130,6 +132,7 @@ export function BuyerSignupForm(props: BuyerSignupFormProps) {
       phone: form.phone.trim() || null,
       rgpdAccepted: true,
       sourceUrl: typeof window !== "undefined" ? window.location.href : null,
+      advisor: props.advisorSlug,
       initialFilters: {
         businessType: form.businessType,
         city: form.city,

@@ -24,7 +24,10 @@ import {
   LISTING_PRICE_COPY,
 } from "@/lib/properties/listing-price";
 import { formatPropertyTypeLabel } from "@/lib/properties/property-type-label";
-import { getPublicTeamMemberByEmail } from "@/services/home/team.service";
+import { SILLAGE_PHONE_RAW } from "@/lib/brand/company";
+import { ADVISOR_PARAM } from "@/lib/fiche-commerciale/advisor";
+import { formatPhoneDisplay, normalizePhoneE164 } from "@/lib/team/card";
+import { getPublicTeamMemberByEmail, type PublicTeamMember } from "@/services/home/team.service";
 import type { PropertyListingSnapshot } from "@/types/domain/properties";
 import { PropertyEnergyScale } from "./property-energy-scale";
 import { PropertyGallery } from "./property-gallery";
@@ -96,9 +99,12 @@ export const buildPublicListingMetadata = (
 export async function PublicListingDetailPage({
   listing,
   locale = "fr",
+  advisor = null,
 }: {
   listing: PropertyListingSnapshot;
   locale?: AppLocale;
+  /** Conseiller du QR d'une fiche commerciale : il remplace le négociateur de l'annonce. */
+  advisor?: PublicTeamMember | null;
 }) {
   const copy = {
     fr: {
@@ -338,9 +344,18 @@ export async function PublicListingDetailPage({
   const isClosed = isListingClosed(listing.property.availabilityStatus);
   const closedNotice = isClosed ? (listing.businessType === "sale" ? copy.closedSale : copy.closedRental) : null;
   const estimateHref = localizePath("/estimation", locale);
-  const contact = listing.property.negotiator;
+  const advisorPhone = advisor ? normalizePhoneE164(advisor.phone) : null;
+  const contact: PropertyListingSnapshot["property"]["negotiator"] = advisor
+    ? {
+        first_name: advisor.firstName,
+        last_name: advisor.lastName,
+        email: advisor.email,
+        // Sans mobile au profil : le numéro de l'agence, jamais celui d'un collègue.
+        phone: formatPhoneDisplay(advisorPhone ?? SILLAGE_PHONE_RAW),
+      }
+    : listing.property.negotiator;
   const contactEmail = typeof contact.email === "string" && contact.email.trim() ? contact.email.trim() : null;
-  const contactProfile = contactEmail ? await getPublicTeamMemberByEmail(contactEmail, locale) : null;
+  const contactProfile = advisor ?? (contactEmail ? await getPublicTeamMemberByEmail(contactEmail, locale) : null);
   const contactFullName = [contact.first_name, contact.last_name]
     .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
     .join(" ");
@@ -408,7 +423,8 @@ export async function PublicListingDetailPage({
   // le bloc interlocuteur — le bouton n'est jamais inerte.
   const contactPhone =
     typeof contact.phone === "string" && contact.phone.trim() ? contact.phone.trim() : null;
-  const whatsappNumber = contactPhone ? contactPhone.replace(/\D/g, "") : "";
+  const whatsappPhone = advisor ? (normalizePhoneE164(advisor.whatsappPhone) ?? advisorPhone) : contactPhone;
+  const whatsappNumber = whatsappPhone ? whatsappPhone.replace(/\D/g, "") : "";
   const visitMessage = {
     fr: `Bonjour, je suis intéressé(e) par le bien ${listingTitle} et souhaite organiser une visite.`,
     en: `Hello, I'm interested in the property ${listingTitle} and would like to arrange a viewing.`,
@@ -428,6 +444,7 @@ export async function PublicListingDetailPage({
   alertParams.set("businessType", listing.businessType);
   if (listing.city) alertParams.set("city", listing.city);
   if (listing.propertyType) alertParams.set("type", listing.propertyType);
+  if (advisor?.cardSlug) alertParams.set(ADVISOR_PARAM, advisor.cardSlug);
   if (displayAmount && displayAmount > 0) {
     alertParams.set("minPrice", String(Math.round((displayAmount * 0.85) / 1000) * 1000));
     alertParams.set("maxPrice", String(Math.round((displayAmount * 1.15) / 1000) * 1000));

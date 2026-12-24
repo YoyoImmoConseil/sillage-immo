@@ -7,6 +7,7 @@ import {
   toBuyerSignupCriteria,
 } from "@/lib/buyers/buyer-search-payload";
 import { sendClientPortalMagicLink } from "@/services/clients/client-portal-magic-link.service";
+import { findSheetAdvisor } from "@/services/fiche-commerciale/advisor.service";
 import { createBuyerSearchSignup } from "@/services/buyers/buyer-signup.service";
 
 const payloadSchema = z.object({
@@ -16,6 +17,8 @@ const payloadSchema = z.object({
   phone: z.string().trim().max(60).optional().nullable(),
   rgpdAccepted: z.literal(true),
   sourceUrl: z.string().trim().max(2048).optional().nullable(),
+  /** Slug de carte du conseiller (QR d'une fiche commerciale). */
+  advisor: z.string().max(120).optional().nullable(),
   initialFilters: z.record(z.string(), z.unknown()).optional(),
   criteria: buyerSearchCriteriaSchema,
 });
@@ -77,6 +80,8 @@ export const POST = async (request: Request) => {
   const input = parsed.data;
 
   try {
+    // Un conseiller inconnu n'empêche pas la demande ; un lead déjà suivi garde le sien.
+    const advisor = await findSheetAdvisor(input.advisor);
     const signup = await createBuyerSearchSignup({
       firstName: input.firstName,
       lastName: input.lastName,
@@ -85,6 +90,8 @@ export const POST = async (request: Request) => {
       rgpdAcceptedAt: new Date().toISOString(),
       sourceUrl: input.sourceUrl ?? null,
       initialFilters: input.initialFilters,
+      assignedAdminProfileId: advisor?.id ?? null,
+      assignee: advisor ? { source: "fiche_commerciale", email: advisor.email, name: advisor.fullName } : null,
       criteria: toBuyerSignupCriteria(input.criteria),
     });
 
